@@ -1,35 +1,33 @@
-export type Product = {
+export interface Product {
   id: string
   name: string
   description: string | null
   price: number
-  image_url: string | null
   stock: number
+  image_url: string | null
   is_active: boolean
-  sort_order: number
+  sale_date: string | null
+  sort_order: number | null
   created_at: string
-  updated_at: string
 }
 
-export type Order = {
+export interface Order {
   id: string
-  order_number: string | null
   customer_name: string
   customer_phone: string
   pickup_time: string | null
-  status: 'pending' | 'preparing' | 'ready' | 'completed' | 'cancelled'
-  total_amount: number
   memo: string | null
+  total_amount: number
+  status: string
+  order_number: string | null
   created_at: string
-  updated_at: string
 }
 
-export type OrderItem = {
+export interface OrderItem {
   id: string
   order_id: string
-  product_id: string | null
+  product_id: string
   product_name: string
   quantity: number
   price: number
-  created_at: string
 }
