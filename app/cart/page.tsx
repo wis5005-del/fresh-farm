@@ -37,7 +37,7 @@ export default function CartPage() {
     <div className="min-h-screen bg-[#f7f5f2]">
       <header className="bg-[#2d5a3d] text-white">
         <div className="max-w-md mx-auto px-4 py-4 flex items-center gap-3">
-          <a href="/" className="text-white/80">←</a>
+          <a href="/" className="text-white/80 text-xl">←</a>
           <h1 className="text-lg font-bold">장바구니</h1>
         </div>
       </header>
@@ -55,33 +55,46 @@ export default function CartPage() {
           <>
             <div className="space-y-3 mb-6">
               {cart.map((item) => (
-                <div key={item.id} className="bg-white rounded-2xl p-4 border border-[#e5e0d8]">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <p className="font-medium">{item.name}</p>
-                      <p className="text-sm text-gray-500">{item.price.toLocaleString()}원</p>
+                <div key={item.id} className="bg-white rounded-2xl p-4 border border-[#e5e0d8] flex gap-3">
+                  {item.image_url ? (
+                    <img
+                      src={item.image_url}
+                      alt={item.name}
+                      className="w-16 h-16 object-cover rounded-xl shrink-0"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 bg-[#f0ebe3] rounded-xl flex items-center justify-center shrink-0">
+                      <span className="text-2xl">🍎</span>
                     </div>
-                    <button
-                      onClick={() => removeItem(item.id)}
-                      className="text-sm text-red-500"
-                    >
-                      삭제
-                    </button>
-                  </div>
-                  <div className="flex items-center gap-3 mt-3">
-                    <button
-                      onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                      className="w-8 h-8 border rounded-lg"
-                    >
-                      -
-                    </button>
-                    <span className="w-8 text-center">{item.quantity}</span>
-                    <button
-                      onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                      className="w-8 h-8 border rounded-lg"
-                    >
-                      +
-                    </button>
+                  )}
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex justify-between items-start">
+                      <p className="font-medium text-[#3d3229] truncate">{item.name}</p>
+                      <button
+                        onClick={() => removeItem(item.id)}
+                        className="text-sm text-red-500 shrink-0 ml-2"
+                      >
+                        삭제
+                      </button>
+                    </div>
+                    <p className="text-sm text-gray-500 mt-0.5">{item.price.toLocaleString()}원</p>
+
+                    <div className="flex items-center gap-3 mt-2">
+                      <button
+                        onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                        className="w-8 h-8 border border-[#e5e0d8] rounded-lg text-[#3d3229]"
+                      >
+                        -
+                      </button>
+                      <span className="w-6 text-center font-medium">{item.quantity}</span>
+                      <button
+                        onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                        className="w-8 h-8 border border-[#e5e0d8] rounded-lg text-[#3d3229]"
+                      >
+                        +
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -89,7 +102,7 @@ export default function CartPage() {
 
             <div className="bg-white rounded-2xl p-5 border border-[#e5e0d8] mb-4">
               <div className="flex justify-between font-bold text-lg">
-                <span>총액</span>
+                <span className="text-[#3d3229]">총액</span>
                 <span className="text-[#2d5a3d]">{total.toLocaleString()}원</span>
               </div>
             </div>
