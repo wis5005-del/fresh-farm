@@ -3,8 +3,9 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { PageHeader } from '@/components/PageHeader'
-import { Sprout } from '@/components/Logo'
-import { MinusIcon, PlusIcon, TrashIcon, PinIcon, WalletIcon } from '@/components/Icons'
+import { ProductImage } from '@/components/ProductImage'
+import { BottomBar } from '@/components/BottomBar'
+import { MinusIcon, PlusIcon, CloseIcon, BagIcon, StoreIcon, CardIcon } from '@/components/Icons'
 
 export default function CartPage() {
   const [cart, setCart] = useState<any[]>([])
@@ -37,109 +38,114 @@ export default function CartPage() {
   }
 
   return (
-    <div className="min-h-screen bg-snow pb-32">
-      <PageHeader title="장바구니" subtitle={cart.length > 0 ? `${cart.length}가지 담았어요` : '오늘의 수확 바구니'} />
+    <div className="min-h-screen bg-bg">
+      <PageHeader title="장바구니" />
 
-      <main className="panel min-h-[70vh] px-4 pt-6">
+      <main className={`container-narrow pt-6 ${cart.length > 0 ? 'pb-36' : 'pb-16'}`}>
         {cart.length === 0 ? (
-          <div className="text-center py-16">
-            <Sprout className="w-20 h-20 mx-auto text-ink" />
-            <p className="h-title text-2xl mt-4">바구니가 비어 있어요</p>
-            <p className="text-sm text-mute mt-1">오늘 수확한 농산물을 담아 보세요</p>
-            <a href="/" className="btn-outline mt-6">
+          <div className="card py-16 px-6 text-center mt-2">
+            <div className="mx-auto w-14 h-14 rounded-full bg-fill grid place-items-center text-text-3">
+              <BagIcon className="w-7 h-7" strokeWidth={1.5} />
+            </div>
+            <p className="mt-4 text-headline font-semibold">장바구니가 비어 있습니다</p>
+            <p className="mt-1 text-body text-text-3">오늘의 상품을 담아 보세요</p>
+            <a href="/" className="btn btn-secondary mt-6">
               상품 보러 가기
             </a>
           </div>
         ) : (
           <>
-            <p className="eyebrow">Your basket</p>
-            <h2 className="h-title text-[1.5rem] mb-3">담은 상품</h2>
-            <div className="tile divide-y divide-line mb-5">
-              {cart.map((item) => (
-                <div key={item.id} className="p-3 flex gap-3">
-                  {item.image_url ? (
-                    <img
+            <section className="card">
+              <div className="px-5 pt-5 pb-1 flex items-baseline justify-between">
+                <h2 className="text-headline font-semibold">담은 상품</h2>
+                <span className="text-caption text-text-3 num">{cart.length}개</span>
+              </div>
+              <ul className="divide-y divide-line-soft">
+                {cart.map((item) => (
+                  <li key={item.id} className="px-5 py-4 flex gap-4">
+                    <ProductImage
                       src={item.image_url}
                       alt={item.name}
-                      className="w-20 h-20 object-cover rounded-[2px] shrink-0 bg-[#efefef]"
+                      className="w-[72px] h-[72px] rounded-[12px] shrink-0"
+                      iconClassName="w-6 h-6"
                     />
-                  ) : (
-                    <div className="w-20 h-20 bg-[#efefef] rounded-[2px] grid place-items-center shrink-0">
-                      <span className="text-3xl">🍎</span>
-                    </div>
-                  )}
 
-                  <div className="flex-1 min-w-0 flex flex-col">
-                    <div className="flex justify-between items-start gap-2">
-                      <p className="font-bold text-ink leading-snug line-clamp-2 tracking-[-0.02em]">{item.name}</p>
-                      <button
-                        onClick={() => removeItem(item.id)}
-                        aria-label={`${item.name} 삭제`}
-                        className="shrink-0 -mr-1 -mt-1 w-8 h-8 grid place-items-center text-faint hover:text-wine"
-                      >
-                        <TrashIcon />
-                      </button>
-                    </div>
-                    <p className="text-xs text-mute mt-0.5">
-                      개당 <span className="font-heading font-semibold">{item.price.toLocaleString()}</span>원
-                    </p>
-
-                    <div className="flex items-center justify-between mt-auto pt-2">
-                      <div className="inline-flex items-center border border-[#cfcfcf] rounded-[2px]">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start gap-2">
+                        <p className="flex-1 text-body font-medium line-clamp-2">{item.name}</p>
                         <button
-                          onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                          aria-label="수량 줄이기"
-                          className="w-9 h-9 grid place-items-center text-ink active:bg-leaf-50"
+                          onClick={() => removeItem(item.id)}
+                          aria-label={`${item.name} 삭제`}
+                          className="-mt-2 -mr-2.5 w-9 h-9 grid place-items-center rounded-full text-text-4 hover:text-text-2 hover:bg-fill transition-colors"
                         >
-                          <MinusIcon />
-                        </button>
-                        <span className="w-8 text-center font-heading font-bold border-x border-[#cfcfcf] leading-9">{item.quantity}</span>
-                        <button
-                          onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                          aria-label="수량 늘리기"
-                          className="w-9 h-9 grid place-items-center text-ink active:bg-leaf-50"
-                        >
-                          <PlusIcon />
+                          <CloseIcon className="w-[18px] h-[18px]" />
                         </button>
                       </div>
-                      <p className="font-heading font-bold text-lg text-leaf-500">
-                        {(item.price * item.quantity).toLocaleString()}
-                        <span className="font-sans text-sm ml-0.5">원</span>
-                      </p>
+                      <p className="text-caption text-text-3 num">{item.price.toLocaleString()}원</p>
+
+                      <div className="mt-3 flex items-center justify-between">
+                        <div className="inline-flex items-center h-9 rounded-full ring-1 ring-inset ring-line bg-surface">
+                          <button
+                            onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                            aria-label="수량 줄이기"
+                            disabled={item.quantity <= 1}
+                            className="w-9 h-9 grid place-items-center rounded-full text-text-2 hover:bg-fill active:bg-fill-strong disabled:text-text-4 disabled:hover:bg-transparent transition-colors"
+                          >
+                            <MinusIcon className="w-4 h-4" strokeWidth={2} />
+                          </button>
+                          <span className="w-7 text-center text-body font-semibold num">{item.quantity}</span>
+                          <button
+                            onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                            aria-label="수량 늘리기"
+                            className="w-9 h-9 grid place-items-center rounded-full text-text-2 hover:bg-fill active:bg-fill-strong transition-colors"
+                          >
+                            <PlusIcon className="w-4 h-4" strokeWidth={2} />
+                          </button>
+                        </div>
+                        <p className="text-body font-bold num">{(item.price * item.quantity).toLocaleString()}원</p>
+                      </div>
                     </div>
-                  </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="card mt-3 p-5">
+              <dl className="space-y-3 text-body">
+                <div className="flex justify-between">
+                  <dt className="text-text-3">상품 금액</dt>
+                  <dd className="font-medium num">{total.toLocaleString()}원</dd>
                 </div>
-              ))}
-            </div>
-
-            <div className="tile p-5 mb-5">
-              <div className="flex justify-between items-baseline">
-                <span className="font-bold text-ink">총액</span>
-                <span className="font-heading font-extrabold text-3xl text-ink">
-                  {total.toLocaleString()}
-                  <span className="font-sans text-lg ml-0.5">원</span>
-                </span>
+                <div className="flex justify-between">
+                  <dt className="text-text-3">수령 방법</dt>
+                  <dd className="font-medium">매장 픽업</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-text-3">결제 방법</dt>
+                  <dd className="font-medium">현장 결제</dd>
+                </div>
+              </dl>
+              <div className="my-4 h-px bg-line-soft" />
+              <div className="flex justify-between items-center">
+                <span className="text-body font-semibold">결제 예정 금액</span>
+                <span className="text-title font-bold num">{total.toLocaleString()}원</span>
               </div>
-            </div>
+            </section>
 
-            {/* 와인색 안내 띠 */}
-            <div className="band bg-ink px-4 py-4 mb-4">
-              <p className="font-heading font-bold tracking-[0.16em] text-[0.78rem] uppercase">Pickup &amp; pay on site</p>
-              <p className="mt-1.5 text-[0.9rem] flex flex-col items-center gap-1">
-                <span className="inline-flex items-center gap-1.5">
-                  <PinIcon className="w-4 h-4" /> 픽업 전용이에요. 직접 방문해서 가져가 주세요.
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <WalletIcon className="w-4 h-4" /> 결제는 픽업할 때 현장에서 해요.
-                </span>
+            <div className="mt-4 px-1 space-y-1.5 text-caption text-text-3">
+              <p className="flex items-center gap-1.5">
+                <StoreIcon className="w-4 h-4" /> 주문 후 매장에 방문해 상품을 받아 가세요.
+              </p>
+              <p className="flex items-center gap-1.5">
+                <CardIcon className="w-4 h-4" /> 결제는 픽업할 때 매장에서 진행됩니다.
               </p>
             </div>
 
-            <div className="fixed inset-x-0 bottom-0 z-40 px-4 pb-4 pt-6 bg-gradient-to-t from-white via-white/90 to-transparent pointer-events-none">
-              <button onClick={goToCheckout} className="btn-primary max-w-md mx-auto pointer-events-auto">
-                주문하기 · {total.toLocaleString()}원
+            <BottomBar>
+              <button onClick={goToCheckout} className="btn btn-primary">
+                <span className="num">{total.toLocaleString()}원</span> 주문하기
               </button>
-            </div>
+            </BottomBar>
           </>
         )}
       </main>

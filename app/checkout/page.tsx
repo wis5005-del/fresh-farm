@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 import { PageHeader } from '@/components/PageHeader'
-import { PinIcon, WalletIcon } from '@/components/Icons'
+import { ProductImage } from '@/components/ProductImage'
+import { BottomBar } from '@/components/BottomBar'
+import { StoreIcon, CardIcon } from '@/components/Icons'
 
 export default function CheckoutPage() {
   const [cart, setCart] = useState<any[]>([])
@@ -77,72 +79,83 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen bg-snow pb-10">
-      <PageHeader title="주문하기" subtitle="픽업 정보를 알려주세요" backHref="/cart" />
+    <div className="min-h-screen bg-bg">
+      <PageHeader title="주문하기" backHref="/cart" />
 
-      <main className="panel px-4 pt-6 pb-8">
-        <p className="eyebrow">Order summary</p>
-        <h2 className="h-title text-[1.5rem] mb-3">주문 상품</h2>
-        <div className="tile p-4 mb-5">
-          <div className="space-y-3">
+      <form onSubmit={handleSubmit} className="container-narrow pt-6 pb-36 space-y-3">
+        <section className="card p-5">
+          <h2 className="text-headline font-semibold">픽업 정보</h2>
+          <p className="mt-1 text-caption text-text-3">주문 확인과 픽업 안내에 사용됩니다.</p>
+          <div className="mt-5 space-y-5">
+            <div>
+              <label htmlFor="name" className="field-label">이름</label>
+              <input id="name" name="name" required autoComplete="name" className="field" placeholder="이름을 입력하세요" />
+            </div>
+            <div>
+              <label htmlFor="phone" className="field-label">연락처</label>
+              <input id="phone" name="phone" required autoComplete="tel" inputMode="tel" className="field num" placeholder="010-0000-0000" />
+            </div>
+            <div>
+              <label htmlFor="pickupTime" className="field-label">
+                픽업 시간 <span className="font-normal text-text-4">선택</span>
+              </label>
+              <input id="pickupTime" name="pickupTime" className="field" placeholder="예: 14:00 ~ 15:00" />
+            </div>
+            <div>
+              <label htmlFor="memo" className="field-label">
+                요청사항 <span className="font-normal text-text-4">선택</span>
+              </label>
+              <textarea id="memo" name="memo" className="field" rows={3} placeholder="추가 요청사항이 있으면 적어주세요" />
+            </div>
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="px-5 pt-5 pb-1 flex items-baseline justify-between">
+            <h2 className="text-headline font-semibold">주문 상품</h2>
+            <span className="text-caption text-text-3 num">{cart.length}개</span>
+          </div>
+          <ul className="px-5 py-2 space-y-3">
             {cart.map((item) => (
-              <div key={item.id} className="flex items-center gap-3 text-sm">
-                {item.image_url ? (
-                  <img src={item.image_url} alt={item.name} className="w-12 h-12 rounded-[2px] object-cover shrink-0 bg-[#efefef]" />
-                ) : (
-                  <div className="w-12 h-12 rounded-[2px] bg-[#efefef] grid place-items-center shrink-0">🍎</div>
-                )}
-                <span className="flex-1 min-w-0 truncate font-bold text-ink">
-                  {item.name} <span className="text-mute font-medium">× {item.quantity}</span>
+              <li key={item.id} className="flex items-center gap-3">
+                <ProductImage
+                  src={item.image_url}
+                  alt={item.name}
+                  className="w-12 h-12 rounded-[10px] shrink-0"
+                  iconClassName="w-5 h-5"
+                />
+                <div className="flex-1 min-w-0">
+                  <p className="text-body font-medium truncate">{item.name}</p>
+                  <p className="text-caption text-text-3 num">{item.quantity}개</p>
+                </div>
+                <span className="text-body font-semibold num shrink-0">
+                  {(item.price * item.quantity).toLocaleString()}원
                 </span>
-                <span className="font-heading font-bold shrink-0">{(item.price * item.quantity).toLocaleString()}원</span>
-              </div>
+              </li>
             ))}
+          </ul>
+          <div className="mx-5 h-px bg-line-soft" />
+          <div className="px-5 py-5 flex justify-between items-center">
+            <span className="text-body font-semibold">결제 예정 금액</span>
+            <span className="text-title font-bold num">{total.toLocaleString()}원</span>
           </div>
-          <hr className="border-line my-4" />
-          <div className="flex justify-between items-baseline">
-            <span className="font-bold text-ink">총액</span>
-            <span className="font-heading font-extrabold text-3xl text-ink">
-              {total.toLocaleString()}
-              <span className="font-sans text-lg ml-0.5">원</span>
-            </span>
-          </div>
-        </div>
+        </section>
 
-        <div className="band px-4 py-3 mb-6">
-          <p className="inline-flex items-center gap-2 text-[0.92rem] font-semibold">
-            <WalletIcon className="w-4 h-4" /> 결제는 픽업할 때 현장에서 해요
+        <section className="rounded-[16px] bg-fill px-5 py-4 space-y-2 text-caption text-text-2">
+          <p className="flex items-center gap-2">
+            <StoreIcon className="w-4 h-4 text-accent" /> 매장 픽업 전용 상품입니다.
           </p>
-        </div>
+          <p className="flex items-center gap-2">
+            <CardIcon className="w-4 h-4 text-accent" /> 결제는 픽업할 때 매장에서 진행됩니다.
+          </p>
+        </section>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <p className="eyebrow">Pickup info</p>
-            <h2 className="h-title text-[1.5rem] flex items-center gap-2">
-              <PinIcon className="w-5 h-5 text-wine" /> 픽업 정보
-            </h2>
-          </div>
-          <div>
-            <label className="field-label">이름</label>
-            <input name="name" required className="field" placeholder="이름을 입력하세요" />
-          </div>
-          <div>
-            <label className="field-label">연락처</label>
-            <input name="phone" required className="field" inputMode="tel" placeholder="010-0000-0000" />
-          </div>
-          <div>
-            <label className="field-label">픽업 시간</label>
-            <input name="pickupTime" className="field" placeholder="예: 14:00 ~ 15:00" />
-          </div>
-          <div>
-            <label className="field-label">요청사항</label>
-            <textarea name="memo" className="field" rows={3} placeholder="추가 요청사항이 있으면 적어주세요" />
-          </div>
-          <button type="submit" disabled={loading} className="btn-primary">
-            {loading ? '주문 중...' : '주문 완료'}
+        <BottomBar>
+          <button type="submit" disabled={loading} className="btn btn-primary">
+            {loading ? '주문 중...' : <><span className="num">{total.toLocaleString()}원</span> 주문 완료</>}
           </button>
-        </form>
-      </main>
+        </BottomBar>
+      </form>
     </div>
   )
 }

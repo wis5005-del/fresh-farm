@@ -1,99 +1,132 @@
-// 작은 선 아이콘 모음 (이모지 대신 통일감 있게)
-type IconProps = { className?: string };
+// 선 아이콘 (1.75px, 24 그리드)
+type IconProps = { className?: string; strokeWidth?: number };
 
-const base = {
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 2,
-  strokeLinecap: "round" as const,
-  strokeLinejoin: "round" as const,
-  "aria-hidden": true,
-};
-
-export function BasketIcon({ className = "w-6 h-6" }: IconProps) {
+function Svg({ className = "w-6 h-6", strokeWidth = 1.75, children }: IconProps & { children: React.ReactNode }) {
   return (
-    <svg {...base} className={className}>
-      <path d="M3 10h18l-1.7 8.6a2 2 0 0 1-2 1.4H6.7a2 2 0 0 1-2-1.4L3 10z" />
-      <path d="M8 10l3-6M16 10l-3-6" />
-      <path d="M9.5 14v3M14.5 14v3" />
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      {children}
     </svg>
   );
 }
 
-export function BackIcon({ className = "w-6 h-6" }: IconProps) {
+export function BagIcon(p: IconProps) {
   return (
-    <svg {...base} className={className}>
+    <Svg {...p}>
+      <path d="M5 8h14l-1 12H6L5 8z" />
+      <path d="M9 8V6.5a3 3 0 0 1 6 0V8" />
+    </Svg>
+  );
+}
+
+export function BackIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
       <path d="M15 5l-7 7 7 7" />
-    </svg>
+    </Svg>
   );
 }
 
-export function PlusIcon({ className = "w-4 h-4" }: IconProps) {
+export function PlusIcon(p: IconProps) {
   return (
-    <svg {...base} className={className}>
+    <Svg {...p}>
       <path d="M12 5v14M5 12h14" />
-    </svg>
+    </Svg>
   );
 }
 
-export function MinusIcon({ className = "w-4 h-4" }: IconProps) {
+export function MinusIcon(p: IconProps) {
   return (
-    <svg {...base} className={className}>
+    <Svg {...p}>
       <path d="M5 12h14" />
-    </svg>
+    </Svg>
   );
 }
 
-export function TrashIcon({ className = "w-4 h-4" }: IconProps) {
+export function CloseIcon(p: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
-    </svg>
+    <Svg {...p}>
+      <path d="M6 6l12 12M18 6L6 18" />
+    </Svg>
   );
 }
 
-export function PinIcon({ className = "w-4 h-4" }: IconProps) {
+export function StoreIcon(p: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.8 12 21 12 21z" />
-      <circle cx="12" cy="9.5" r="2.5" />
-    </svg>
+    <Svg {...p}>
+      <path d="M4 10v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9" />
+      <path d="M3 10l1.6-5.2A1 1 0 0 1 5.6 4h12.8a1 1 0 0 1 1 .8L21 10" />
+      <path d="M3 10h18M9.5 20v-5h5v5" />
+    </Svg>
   );
 }
 
-export function WalletIcon({ className = "w-4 h-4" }: IconProps) {
+export function CardIcon(p: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <path d="M4 7a2 2 0 0 1 2-2h11v4" />
-      <rect x="3" y="7" width="18" height="13" rx="3" />
-      <circle cx="16.5" cy="13.5" r="1.2" fill="currentColor" />
-    </svg>
+    <Svg {...p}>
+      <rect x="3" y="5.5" width="18" height="13" rx="2.5" />
+      <path d="M3 10h18M7 15h3" />
+    </Svg>
   );
 }
 
-export function ClockIcon({ className = "w-4 h-4" }: IconProps) {
+export function ClockIcon(p: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </svg>
+    <Svg {...p}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </Svg>
   );
 }
 
-export function CheckIcon({ className = "w-4 h-4" }: IconProps) {
+export function CheckIcon(p: IconProps) {
   return (
-    <svg {...base} className={className}>
+    <Svg {...p}>
       <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </svg>
+    </Svg>
   );
 }
 
-export function SearchIcon({ className = "w-4 h-4" }: IconProps) {
+export function ReceiptIcon(p: IconProps) {
   return (
-    <svg {...base} className={className}>
-      <circle cx="11" cy="11" r="7" />
-      <path d="M20 20l-3.5-3.5" />
-    </svg>
+    <Svg {...p}>
+      <path d="M6 3.5h12v17l-2.5-1.5-2 1.5-1.5-1.5-1.5 1.5-2-1.5L6 20.5v-17z" />
+      <path d="M9.5 8.5h5M9.5 12h5" />
+    </Svg>
+  );
+}
+
+export function ImageIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <circle cx="9" cy="10" r="1.6" />
+      <path d="M20.5 15.5l-4.5-4.5-8.5 8.5" />
+    </Svg>
+  );
+}
+
+export function SearchIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M20 20l-4.2-4.2" />
+    </Svg>
+  );
+}
+
+export function ChevronRightIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M9 5l7 7-7 7" />
+    </Svg>
   );
 }

@@ -3,15 +3,26 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { Product } from '@/types'
-import { Logo, Sprout } from '@/components/Logo'
-import { Lamps, ProduceShelf } from '@/components/Hero'
-import { BasketIcon, PlusIcon, PinIcon, WalletIcon } from '@/components/Icons'
+import { Wordmark } from '@/components/Brand'
+import { ProductImage } from '@/components/ProductImage'
+import { BottomBar } from '@/components/BottomBar'
+import { BagIcon, PlusIcon, CheckIcon, StoreIcon, CardIcon, ReceiptIcon, ChevronRightIcon } from '@/components/Icons'
 
 export default function HomePage() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [cartCount, setCartCount] = useState(0)
+  // 화면 표시용: 장바구니에 담긴 수량·합계 (저장 로직은 그대로)
+  const [cartItems, setCartItems] = useState<any[]>([])
+  const [dateLabel, setDateLabel] = useState('')
+
+  // 오늘 날짜 표시 (브라우저에서만 계산)
+  useEffect(() => {
+    setDateLabel(
+      new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' })
+    )
+  }, [])
 
   useEffect(() => {
     async function load() {
@@ -40,6 +51,7 @@ export default function HomePage() {
   function updateCartCount() {
     const cart = JSON.parse(localStorage.getItem('cart') || '[]')
     setCartCount(cart.length)
+    setCartItems(cart)
   }
 
   function addToCart(product: Product) {
@@ -64,236 +76,178 @@ export default function HomePage() {
     alert(`${product.name}을(를) 장바구니에 담았습니다.`)
   }
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-ink flex items-center justify-center">
-        <div className="text-center text-white">
-          <Sprout className="w-16 h-16 mx-auto sway" />
-          <p className="font-extrabold text-lg mt-3 tracking-tight">신선한 상품을 준비하는 중...</p>
-          <p className="text-sm text-faint mt-1">오늘 아침 수확한 농산물을 담고 있어요</p>
-        </div>
-      </div>
-    )
-  }
+  const cartTotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const qtyById: Record<string, number> = Object.fromEntries(
+    cartItems.map((item) => [item.id, item.quantity])
+  )
 
-  if (error) {
-    return (
-      <div className="min-h-screen bg-snow flex items-center justify-center p-6">
-        <div className="tile p-6 max-w-md w-full text-center">
-          <p className="font-extrabold text-lg text-wine">상품을 불러오지 못했습니다</p>
-          <p className="text-sm text-mute mt-2">{error}</p>
-        </div>
-      </div>
-    )
-  }
-
-  const now = new Date()
-  const dateLabel = now.toLocaleDateString('ko-KR', {
-    month: 'long',
-    day: 'numeric',
-    weekday: 'long',
-  })
 
   return (
-    <div className="min-h-screen bg-snow pb-24">
-      {/* 상단 바: 차콜 + 로고 + 장바구니 */}
-      <header className="bg-ink sticky top-0 z-40">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
-          <Logo size="md" />
-          <a
-            href="/cart"
-            aria-label={`장바구니 ${cartCount}개`}
-            className="relative w-12 h-12 grid place-items-center text-white active:bg-white/15"
-          >
-            <BasketIcon className="w-7 h-7" />
-            {cartCount > 0 && (
-              <span className="absolute top-0.5 right-0 min-w-5 h-5 px-1 bg-sun text-ink text-[0.7rem] font-heading font-extrabold rounded-full grid place-items-center">
-                {cartCount}
-              </span>
-            )}
+    <div className="min-h-screen bg-bg">
+      {/* 헤더 */}
+      <header className="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-line-soft">
+        <div className="container-page h-14 flex items-center justify-between">
+          <a href="/" aria-label="프레시팜 홈">
+            <Wordmark />
           </a>
+          <nav className="flex items-center -mr-2.5">
+            <a href="/order-lookup" aria-label="주문 내역 조회" className="icon-btn">
+              <ReceiptIcon className="w-6 h-6" />
+            </a>
+            <a href="/cart" aria-label={`장바구니 ${cartCount}개`} className="icon-btn relative">
+              <BagIcon className="w-6 h-6" />
+              {cartCount > 0 && (
+                <span className="absolute top-1.5 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-white text-[11px] leading-[18px] font-semibold text-center num">
+                  {cartCount}
+                </span>
+              )}
+            </a>
+          </nav>
         </div>
       </header>
 
-      {/* 히어로: 진열대 일러스트 + 반투명 안내 박스 */}
-      <section className="relative bg-[linear-gradient(180deg,#171717_0%,#2a251f_100%)] overflow-hidden">
-        <Lamps className="absolute inset-x-0 top-0 h-28 pointer-events-none" />
-        <div className="relative max-w-3xl mx-auto px-5 pt-24 pb-24">
-          <div className="bg-white/92 backdrop-blur-[2px] rounded-tl-[2.6rem] rounded-br-[2.6rem] rounded-tr-xl rounded-bl-xl px-6 py-7 text-center shadow-[0_12px_30px_-12px_rgba(0,0,0,0.6)]">
-            <p className="eyebrow">Today&apos;s harvest</p>
-            <h1 className="h-title text-[2.4rem] leading-[1.15] mt-1">오늘의 수확</h1>
-            <p className="text-ink-2 mt-2 text-[0.95rem] leading-relaxed">
-              오늘 아침 거둔 신선함을 직접 가지러 오세요.
-            </p>
-            <p className="mt-3 text-sm text-ink-2">
-              <strong className="text-ink">{dateLabel}</strong>
-              {products.length > 0 && (
-                <>
-                  {' · '}
-                  <strong className="text-ink">오늘 {products.length}가지</strong>
-                </>
-              )}
-            </p>
+      <main className="container-page pt-8 pb-16">
+        {/* 소개 영역 */}
+        <section className="mb-8">
+          <p className="h-[18px] text-caption font-medium text-text-3">{dateLabel}</p>
+          <h1 className="mt-1 text-display font-bold tracking-[-0.03em]">오늘의 상품</h1>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <span className="chip">
+              <StoreIcon className="w-4 h-4 text-accent" /> 매장 픽업
+            </span>
+            <span className="chip">
+              <CardIcon className="w-4 h-4 text-accent" /> 현장 결제
+            </span>
+            {!loading && !error && products.length > 0 && (
+              <span className="chip num">{`${products.length}개 상품`}</span>
+            )}
           </div>
-        </div>
-        <ProduceShelf className="absolute inset-x-0 bottom-0 h-24" />
-      </section>
+        </section>
 
-      {/* 와인색 안내 띠 */}
-      <section className="band px-4 py-4">
-        <p className="font-heading font-bold tracking-[0.16em] text-[0.8rem] uppercase">Pickup only</p>
-        <p className="mt-1 text-[0.95rem] flex items-center justify-center gap-x-4 gap-y-1 flex-wrap">
-          <span className="inline-flex items-center gap-1.5">
-            <PinIcon className="w-4 h-4" /> 픽업 전용
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <WalletIcon className="w-4 h-4" /> 현장 결제
-          </span>
-        </p>
-      </section>
-
-      <main className="panel pt-8 pb-6 px-4">
-        {products.length === 0 ? (
-          <div className="text-center py-16">
-            <Sprout className="w-20 h-20 mx-auto text-ink" />
-            <p className="h-title text-2xl mt-4">오늘 준비된 상품이 없습니다</p>
-            <p className="text-sm text-mute mt-2">내일 신선한 상품으로 찾아올게요</p>
+        {loading ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-8 md:gap-x-5">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i}>
+                <div className="aspect-square rounded-[12px] skeleton" />
+                <div className="mt-3 h-4 w-3/4 rounded skeleton" />
+                <div className="mt-2 h-5 w-1/2 rounded skeleton" />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <div className="card p-8 text-center">
+            <p className="text-headline font-semibold">상품을 불러오지 못했습니다</p>
+            <p className="mt-1 text-caption text-text-3">{error}</p>
+          </div>
+        ) : products.length === 0 ? (
+          <div className="card py-16 px-6 text-center">
+            <div className="mx-auto w-14 h-14 rounded-full bg-fill grid place-items-center text-text-3">
+              <BagIcon className="w-7 h-7" strokeWidth={1.5} />
+            </div>
+            <p className="mt-4 text-headline font-semibold">오늘 준비된 상품이 없습니다</p>
+            <p className="mt-1 text-body text-text-3">내일 신선한 상품으로 찾아올게요</p>
           </div>
         ) : (
-          <>
-            <div className="mb-4">
-              <p className="eyebrow">Fresh today</p>
-              <h2 className="h-title text-[1.6rem] leading-tight">오늘 나온 농산물</h2>
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              {products.map((product, i) => {
-                const isSoldOut = product.stock <= 0
-                const isLow = !isSoldOut && product.stock <= 3
+          <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-8 md:gap-x-5 md:gap-y-10">
+            {products.map((product, i) => {
+              const isSoldOut = product.stock <= 0
+              const isLow = !isSoldOut && product.stock <= 3
+              const inCart = qtyById[product.id] || 0
 
-                return (
-                  <div
-                    key={product.id}
-                    className="tile overflow-hidden flex flex-col rise"
-                    style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}
-                  >
-                    {/* 이미지는 카드에 꽉 차게 (관리자가 올린 사진이 그대로 돋보이도록) */}
-                    <div className="relative bg-[#efefef]">
-                      {product.image_url ? (
-                        <img
-                          src={product.image_url}
-                          alt={product.name}
-                          className={`w-full aspect-square object-cover ${isSoldOut ? 'grayscale opacity-60' : ''}`}
-                        />
-                      ) : (
-                        <div className="w-full aspect-square grid place-items-center">
-                          <span className="text-5xl">🍎</span>
-                        </div>
-                      )}
-                      {isSoldOut && (
-                        <div className="absolute inset-0 bg-ink/45 grid place-items-center">
-                          <span className="border-2 border-white text-white font-extrabold tracking-wide px-5 py-1.5 text-lg">
-                            품절
-                          </span>
-                        </div>
-                      )}
-                      {isLow && (
-                        <span className="absolute top-0 left-0 bg-sun text-ink text-[0.72rem] font-extrabold px-2.5 py-1">
-                          {product.stock}개 남음
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="p-3 flex flex-col flex-1">
-                      <h3 className="font-bold text-[0.95rem] leading-snug text-ink line-clamp-2 min-h-[2.6em] tracking-[-0.02em]">
-                        {product.name}
-                      </h3>
-                      <p className="font-heading font-bold text-[1.25rem] text-leaf-500 mt-1.5 leading-none">
-                        {product.price.toLocaleString()}
-                        <span className="font-sans text-sm font-bold ml-0.5">원</span>
-                      </p>
-                      <p className={`text-xs mt-1.5 font-semibold ${isSoldOut ? 'text-wine' : 'text-mute'}`}>
-                        {isSoldOut ? '품절' : `재고 ${product.stock}개`}
-                      </p>
-
-                      <div className="mt-auto pt-3">
-                        {isSoldOut ? (
-                          <button
-                            disabled
-                            className="w-full py-2.5 rounded-[2px] text-sm font-bold bg-[#ececec] text-faint cursor-not-allowed"
-                          >
-                            품절
-                          </button>
+              return (
+                <li
+                  key={product.id}
+                  className="fade-up"
+                  style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
+                >
+                  <div className="relative">
+                    <ProductImage
+                      src={product.image_url}
+                      alt={product.name}
+                      dim={isSoldOut}
+                      className="w-full aspect-square rounded-[12px]"
+                    />
+                    {isSoldOut && (
+                      <span className="absolute left-2.5 top-2.5 h-6 px-2.5 rounded-full bg-surface/95 text-micro leading-6 font-semibold text-text-2">
+                        품절
+                      </span>
+                    )}
+                    {!isSoldOut && (
+                      <button
+                        onClick={() => addToCart(product)}
+                        aria-label={inCart > 0 ? `${product.name} 장바구니에 ${inCart}개 담김, 하나 더 담기` : `${product.name} 장바구니에 담기`}
+                        className={`btn absolute right-2.5 bottom-2.5 h-10 rounded-full shadow-[0_2px_8px_rgba(25,31,40,0.16)] ${
+                          inCart > 0
+                            ? 'min-w-10 px-3 bg-accent text-white hover:bg-accent-hover text-caption num'
+                            : 'w-10 bg-surface text-text hover:bg-fill'
+                        }`}
+                      >
+                        {inCart > 0 ? (
+                          <>
+                            <CheckIcon className="w-4 h-4 -ml-0.5" strokeWidth={2.25} />
+                            {inCart}
+                          </>
                         ) : (
-                          <button
-                            onClick={() => addToCart(product)}
-                            className="w-full inline-flex items-center justify-center gap-1 py-2.5 rounded-[2px] text-sm font-bold bg-wine text-white hover:bg-wine-700 active:translate-y-px transition"
-                          >
-                            <PlusIcon className="w-4 h-4" /> 담기
-                          </button>
+                          <PlusIcon className="w-5 h-5" strokeWidth={2} />
                         )}
-                      </div>
-                    </div>
+                      </button>
+                    )}
                   </div>
-                )
-              })}
-            </div>
-          </>
-        )}
 
-        {/* 한마디 */}
-        <blockquote className="mt-12 text-center px-2">
-          <span className="font-heading text-7xl leading-none text-[#d6d6d6] select-none">&ldquo;</span>
-          <p className="-mt-6 italic text-ink-2 leading-relaxed">
-            오늘 수확한 것만, 오늘 가져가세요.
-            <br />
-            신선함은 기다려 주지 않으니까요.
-          </p>
-          <p className="eyebrow mt-3">프레시팜 · Fresh Farm</p>
-        </blockquote>
+                  <div className="mt-3 px-0.5">
+                    <h2 className="text-body text-text line-clamp-2 tracking-[-0.02em]">
+                      {product.name}
+                    </h2>
+                    <p className="mt-1 text-headline font-bold num">
+                      {product.price.toLocaleString()}
+                      <span className="font-semibold">원</span>
+                    </p>
+                    <p
+                      className={`mt-1 text-caption ${
+                        isSoldOut ? 'text-text-4' : isLow ? 'text-danger font-medium' : 'text-text-3'
+                      }`}
+                    >
+                      {isSoldOut ? '품절' : isLow ? `${product.stock}개 남았어요` : `재고 ${product.stock}개`}
+                    </p>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </main>
 
-      {/* 어두운 하단: 픽업 안내 + 버튼 */}
-      <footer>
-        <section className="bg-[radial-gradient(ellipse_at_30%_20%,#1f5a50_0%,#123b34_55%,#0c2a25_100%)] text-white px-5 py-10 text-center">
-          <p className="eyebrow !text-sun">Pickup guide</p>
-          <h2 className="font-extrabold text-2xl tracking-[-0.03em] mt-1">직접 받아 가는 신선함</h2>
-          <p className="text-sm text-white/80 mt-2 leading-relaxed">
-            주문하신 상품은 픽업 시간에 방문해서 받아 가세요.
-            <br />
-            결제는 현장에서 해요.
+      <footer className="border-t border-line-soft bg-surface">
+        <div className={`container-page py-10 ${cartCount > 0 ? 'pb-36' : ''}`}>
+          <Wordmark />
+          <p className="mt-3 text-caption text-text-3">
+            매일 새로 들어오는 신선한 농산물 · 매장 픽업 · 현장 결제
           </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-4">
-            <a href="/order-lookup" className="btn-outline-dark">
-              주문 내역 조회
-            </a>
-            <a href="/cart" className="btn-outline-dark">
-              장바구니
-            </a>
-          </div>
-        </section>
-        <section className="bg-ink text-center py-8 px-4">
-          <div className="flex justify-center">
-            <Logo size="md" />
-          </div>
-          <p className="text-xs text-faint mt-4">오늘 수확한 신선한 농산물 · 픽업 전용 · 현장 결제</p>
-        </section>
-        <section className="bg-[#111] text-center py-3 text-xs text-faint">
-          © 프레시팜 · All rights reserved
-        </section>
-      </footer>
-
-      {/* 하단 떠 있는 장바구니 바 */}
-      {cartCount > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-40 px-4 pb-4 pt-6 bg-gradient-to-t from-white via-white/90 to-transparent pointer-events-none">
-          <a href="/cart" className="btn-primary max-w-md mx-auto pointer-events-auto justify-between shadow-[0_8px_20px_-8px_rgba(140,33,49,0.7)]">
-            <span className="inline-flex items-center gap-2">
-              <BasketIcon className="w-5 h-5" /> 장바구니 보기
-            </span>
-            <span className="bg-sun text-ink font-heading text-sm font-extrabold min-w-7 h-7 px-2 rounded-full grid place-items-center">
-              {cartCount}
-            </span>
+          <a
+            href="/order-lookup"
+            className="mt-4 inline-flex items-center gap-1 text-caption font-semibold text-text-2 hover:text-text transition-colors"
+          >
+            주문 내역 조회 <ChevronRightIcon className="w-4 h-4" />
           </a>
         </div>
+      </footer>
+
+      {/* 하단 장바구니 바 */}
+      {cartCount > 0 && (
+        <BottomBar>
+          <a
+            href="/cart"
+            className="btn w-full h-14 px-5 rounded-[14px] bg-dark text-white justify-between shadow-[var(--shadow-float)] hover:bg-[#252c37]"
+          >
+            <span className="flex items-center gap-2.5">
+              <span className="min-w-6 h-6 px-1.5 rounded-full bg-white text-dark text-caption leading-6 font-bold text-center num">
+                {cartCount}
+              </span>
+              <span className="text-body font-semibold">장바구니 보기</span>
+            </span>
+            <span className="text-headline font-bold num">{cartTotal.toLocaleString()}원</span>
+          </a>
+        </BottomBar>
       )}
     </div>
   )

@@ -4,7 +4,8 @@ import { useState, useEffect, Suspense } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { PageHeader } from '@/components/PageHeader'
-import { Sprout } from '@/components/Logo'
+import { ProductImage } from '@/components/ProductImage'
+import { BottomBar } from '@/components/BottomBar'
 
 function OrderForm() {
   const searchParams = useSearchParams()
@@ -98,12 +99,15 @@ function OrderForm() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-snow flex items-center justify-center p-6">
-        <div className="tile p-6 max-w-md w-full text-center">
-          <p className="font-extrabold text-lg text-wine">{error}</p>
-          <a href="/" className="btn-outline mt-4">
-            상품 목록으로
-          </a>
+      <div className="min-h-screen bg-bg">
+        <PageHeader title="주문하기" />
+        <div className="container-narrow pt-6">
+          <div className="card py-12 px-6 text-center">
+            <p className="text-headline font-semibold">{error}</p>
+            <a href="/" className="btn btn-secondary mt-5">
+              상품 목록으로
+            </a>
+          </div>
         </div>
       </div>
     )
@@ -111,105 +115,105 @@ function OrderForm() {
 
   if (!product) {
     return (
-      <div className="min-h-screen bg-ink flex items-center justify-center">
-        <div className="text-center text-white">
-          <Sprout className="w-14 h-14 mx-auto sway" />
-          <p className="font-extrabold text-lg mt-2">상품 정보를 불러오는 중...</p>
+      <div className="min-h-screen bg-bg">
+        <PageHeader title="주문하기" />
+        <div className="container-narrow pt-6 space-y-3">
+          <div className="aspect-[4/3] rounded-[16px] skeleton" />
+          <div className="h-5 w-2/3 rounded skeleton" />
+          <div className="h-6 w-1/3 rounded skeleton" />
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-snow pb-10">
-      {/* 헤더 */}
-      <PageHeader title="주문하기" subtitle="프레시팜" />
+    <div className="min-h-screen bg-bg">
+      <PageHeader title="주문하기" />
 
-      <main className="panel px-4 pt-6 pb-8">
-        {/* 상품 카드 */}
-        <div className="tile overflow-hidden mb-6">
-          {product.image_url ? (
-            <img
-              src={product.image_url}
-              alt={product.name}
-              className="w-full h-56 object-cover bg-[#efefef]"
-            />
-          ) : (
-            <div className="w-full h-56 bg-[#efefef] grid place-items-center">
-              <span className="text-5xl">🍎</span>
-            </div>
-          )}
-          <div className="p-4">
-            <h2 className="font-extrabold text-xl text-ink tracking-[-0.03em]">{product.name}</h2>
+      <form onSubmit={handleSubmit} className="container-narrow pt-6 pb-36 space-y-3">
+        <section className="card overflow-hidden">
+          <ProductImage
+            src={product.image_url}
+            alt={product.name}
+            className="w-full aspect-[4/3]"
+            iconClassName="w-10 h-10"
+          />
+          <div className="p-5">
+            <h2 className="text-title font-bold tracking-[-0.02em]">{product.name}</h2>
             {product.description && (
-              <p className="text-sm text-mute mt-1">{product.description}</p>
+              <p className="mt-1.5 text-body text-text-3">{product.description}</p>
             )}
-            <div className="flex justify-between items-baseline mt-3">
-              <p className="font-heading font-extrabold text-3xl text-leaf-500">
-                {product.price.toLocaleString()}
-                <span className="font-sans text-lg ml-0.5">원</span>
-              </p>
-              <p className="text-sm text-mute font-semibold">재고 {product.stock}개</p>
+            <div className="mt-4 flex justify-between items-baseline">
+              <p className="text-display font-bold num">{product.price.toLocaleString()}원</p>
+              <p className="text-caption text-text-3 num">재고 {product.stock}개</p>
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* 주문 폼 */}
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <section className="card p-5 space-y-5">
+          <h2 className="text-headline font-semibold">주문 정보</h2>
           <div>
-            <label className="field-label">이름</label>
-            <input type="text" name="name" required className="field" placeholder="이름을 입력하세요" />
+            <label htmlFor="o-name" className="field-label">이름</label>
+            <input id="o-name" type="text" name="name" required autoComplete="name" className="field" placeholder="이름을 입력하세요" />
           </div>
 
           <div>
-            <label className="field-label">연락처</label>
-            <input type="tel" name="phone" required className="field" placeholder="010-0000-0000" />
+            <label htmlFor="o-phone" className="field-label">연락처</label>
+            <input id="o-phone" type="tel" name="phone" required autoComplete="tel" className="field num" placeholder="010-0000-0000" />
           </div>
 
           <div>
-            <label className="field-label">수량</label>
+            <label htmlFor="o-qty" className="field-label">수량</label>
             <input
+              id="o-qty"
               type="number"
               name="quantity"
               min="1"
               max={product.stock}
               defaultValue="1"
               required
-              className="field"
+              className="field num"
             />
           </div>
 
           <div>
-            <label className="field-label">픽업 시간</label>
-            <input type="text" name="pickupTime" className="field" placeholder="예: 14:00 ~ 15:00" />
+            <label htmlFor="o-time" className="field-label">
+              픽업 시간 <span className="font-normal text-text-4">선택</span>
+            </label>
+            <input id="o-time" type="text" name="pickupTime" className="field" placeholder="예: 14:00 ~ 15:00" />
           </div>
 
           <div>
-            <label className="field-label">요청사항</label>
+            <label htmlFor="o-memo" className="field-label">
+              요청사항 <span className="font-normal text-text-4">선택</span>
+            </label>
             <textarea
+              id="o-memo"
               name="memo"
               className="field"
               rows={3}
               placeholder="추가 요청사항이 있으면 적어주세요"
             />
           </div>
+        </section>
 
-          <button type="submit" disabled={loading} className="btn-primary">
-            {loading ? '주문 중...' : '주문하기'}
-          </button>
-        </form>
-
-        <a href="/" className="block text-center text-sm text-mute mt-6 underline">
+        <a href="/" className="block py-2 text-center text-caption text-text-3 hover:text-text-2 transition-colors">
           상품 목록으로 돌아가기
         </a>
-      </main>
+
+        <BottomBar>
+          <button type="submit" disabled={loading} className="btn btn-primary">
+            {loading ? '주문 중...' : '주문하기'}
+          </button>
+        </BottomBar>
+      </form>
     </div>
   )
 }
 
 export default function OrderPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-center font-extrabold text-lg text-ink">로딩 중...</div>}>
+    <Suspense fallback={<div className="min-h-screen bg-bg" />}>
       <OrderForm />
     </Suspense>
   )
