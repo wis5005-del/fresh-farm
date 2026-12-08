@@ -77,42 +77,51 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen paper-bg pb-10">
+    <div className="min-h-screen bg-snow pb-10">
       <PageHeader title="주문하기" subtitle="픽업 정보를 알려주세요" backHref="/cart" />
 
-      <main className="max-w-md mx-auto px-4 pt-3">
-        <div className="card p-5 mb-4">
-          <h2 className="font-display text-xl text-leaf-800 mb-3">주문 상품</h2>
-          <div className="space-y-2">
+      <main className="panel px-4 pt-6 pb-8">
+        <p className="eyebrow">Order summary</p>
+        <h2 className="h-title text-[1.5rem] mb-3">주문 상품</h2>
+        <div className="tile p-4 mb-5">
+          <div className="space-y-3">
             {cart.map((item) => (
               <div key={item.id} className="flex items-center gap-3 text-sm">
                 {item.image_url ? (
-                  <img src={item.image_url} alt={item.name} className="w-10 h-10 rounded-xl object-cover border border-line shrink-0" />
+                  <img src={item.image_url} alt={item.name} className="w-12 h-12 rounded-[2px] object-cover shrink-0 bg-[#efefef]" />
                 ) : (
-                  <div className="w-10 h-10 rounded-xl bg-sand grid place-items-center shrink-0">🍎</div>
+                  <div className="w-12 h-12 rounded-[2px] bg-[#efefef] grid place-items-center shrink-0">🍎</div>
                 )}
-                <span className="flex-1 min-w-0 truncate font-semibold">
-                  {item.name} <span className="text-bark-soft font-medium">× {item.quantity}</span>
+                <span className="flex-1 min-w-0 truncate font-bold text-ink">
+                  {item.name} <span className="text-mute font-medium">× {item.quantity}</span>
                 </span>
-                <span className="font-bold shrink-0">{(item.price * item.quantity).toLocaleString()}원</span>
+                <span className="font-heading font-bold shrink-0">{(item.price * item.quantity).toLocaleString()}원</span>
               </div>
             ))}
           </div>
-          <hr className="ticket-divider my-4" />
+          <hr className="border-line my-4" />
           <div className="flex justify-between items-baseline">
-            <span className="font-bold text-bark-soft">총액</span>
-            <span className="font-display text-3xl text-leaf-700">{total.toLocaleString()}원</span>
+            <span className="font-bold text-ink">총액</span>
+            <span className="font-heading font-extrabold text-3xl text-ink">
+              {total.toLocaleString()}
+              <span className="font-sans text-lg ml-0.5">원</span>
+            </span>
           </div>
-          <p className="mt-3 flex items-center gap-2 text-xs text-bark-soft bg-harvest-soft rounded-xl px-3 py-2">
-            <WalletIcon className="w-4 h-4 text-terracotta shrink-0" />
-            결제는 픽업할 때 현장에서 해요.
+        </div>
+
+        <div className="band px-4 py-3 mb-6">
+          <p className="inline-flex items-center gap-2 text-[0.92rem] font-semibold">
+            <WalletIcon className="w-4 h-4" /> 결제는 픽업할 때 현장에서 해요
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="card p-5 space-y-4">
-          <h2 className="font-display text-xl text-leaf-800 flex items-center gap-2">
-            <PinIcon className="w-5 h-5 text-terracotta" /> 픽업 정보
-          </h2>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <p className="eyebrow">Pickup info</p>
+            <h2 className="h-title text-[1.5rem] flex items-center gap-2">
+              <PinIcon className="w-5 h-5 text-wine" /> 픽업 정보
+            </h2>
+          </div>
           <div>
             <label className="field-label">이름</label>
             <input name="name" required className="field" placeholder="이름을 입력하세요" />

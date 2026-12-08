@@ -6,10 +6,10 @@ import { PageHeader } from '@/components/PageHeader'
 import { SearchIcon, PinIcon } from '@/components/Icons'
 
 const STATUS_STYLE: Record<string, string> = {
-  pending: 'bg-harvest-soft text-[#8a6410]',
-  preparing: 'bg-leaf-100 text-leaf-800',
-  ready: 'bg-leaf-700 text-cream',
-  completed: 'bg-sand text-bark-soft',
+  pending: 'bg-sun-soft text-[#7a5d00]',
+  preparing: 'bg-leaf-100 text-leaf-700',
+  ready: 'bg-leaf-500 text-white',
+  completed: 'bg-[#ececec] text-mute',
 }
 
 export default function OrderLookupPage() {
@@ -37,11 +37,13 @@ export default function OrderLookupPage() {
   }
 
   return (
-    <div className="min-h-screen paper-bg pb-10">
+    <div className="min-h-screen bg-snow pb-10">
       <PageHeader title="주문 내역 조회" subtitle="연락처로 내 주문을 찾아요" />
 
-      <main className="max-w-md mx-auto px-4 pt-3">
-        <form onSubmit={handleSearch} className="card p-5 mb-6">
+      <main className="panel min-h-[70vh] px-4 pt-6 pb-8">
+        <p className="eyebrow">Find my order</p>
+        <h2 className="h-title text-[1.5rem] mb-3">내 주문 찾기</h2>
+        <form onSubmit={handleSearch} className="mb-8">
           <label className="field-label">연락처로 조회</label>
           <input
             type="tel"
@@ -60,23 +62,23 @@ export default function OrderLookupPage() {
         {searched && (
           <div className="space-y-4">
             {orders.length === 0 ? (
-              <div className="card p-8 text-center">
-                <p className="font-display text-xl text-leaf-700">주문 내역이 없습니다</p>
-                <p className="text-sm text-bark-soft mt-1">연락처를 다시 확인해 주세요</p>
+              <div className="tile p-8 text-center">
+                <p className="font-extrabold text-lg text-ink">주문 내역이 없습니다</p>
+                <p className="text-sm text-mute mt-1">연락처를 다시 확인해 주세요</p>
               </div>
             ) : (
               orders.map((order) => (
-                <div key={order.id} className="card p-5">
+                <div key={order.id} className="tile p-5">
                   <div className="flex justify-between items-start mb-3">
                     <div>
-                      <p className="font-display text-lg text-leaf-800">{order.order_number}</p>
-                      <p className="text-xs text-bark-mute">
+                      <p className="font-heading font-bold text-ink">{order.order_number}</p>
+                      <p className="text-xs text-faint">
                         {new Date(order.created_at).toLocaleString('ko-KR')}
                       </p>
                     </div>
                     <span
-                      className={`text-xs font-extrabold px-3 py-1 rounded-full ${
-                        STATUS_STYLE[order.status] || 'bg-sand text-bark-soft'
+                      className={`text-xs font-extrabold px-2.5 py-1 rounded-[2px] ${
+                        STATUS_STYLE[order.status] || 'bg-[#ececec] text-mute'
                       }`}
                     >
                       {order.status === 'pending' ? '대기중' :
@@ -86,23 +88,26 @@ export default function OrderLookupPage() {
                     </span>
                   </div>
 
-                  <div className="bg-cream rounded-2xl p-3 mb-3 text-sm border border-line">
+                  <div className="bg-snow rounded-[2px] p-3 mb-3 text-sm border border-line">
                     {order.order_items?.map((item: any) => (
                       <div key={item.id} className="flex justify-between py-1">
-                        <span className="font-semibold">{item.product_name}</span>
-                        <span className="text-bark-soft">{item.quantity}개</span>
+                        <span className="font-bold text-ink">{item.product_name}</span>
+                        <span className="text-mute">{item.quantity}개</span>
                       </div>
                     ))}
                   </div>
 
                   <div className="flex justify-between items-baseline">
-                    <span className="font-bold text-bark-soft">총액</span>
-                    <span className="font-display text-2xl text-leaf-700">{order.total_amount.toLocaleString()}원</span>
+                    <span className="font-bold text-ink">총액</span>
+                    <span className="font-heading font-extrabold text-2xl text-leaf-500">
+                      {order.total_amount.toLocaleString()}
+                      <span className="font-sans text-base ml-0.5">원</span>
+                    </span>
                   </div>
 
                   {order.pickup_time && (
-                    <p className="text-sm text-bark-soft mt-2 flex items-center gap-1.5">
-                      <PinIcon className="w-4 h-4 text-terracotta" /> 픽업: {order.pickup_time}
+                    <p className="text-sm text-mute mt-2 flex items-center gap-1.5">
+                      <PinIcon className="w-4 h-4 text-wine" /> 픽업: {order.pickup_time}
                     </p>
                   )}
                 </div>

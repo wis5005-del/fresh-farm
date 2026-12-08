@@ -1,64 +1,63 @@
 @import "tailwindcss";
 
 /* ───────────────────────────────────────────
-   프레시팜 디자인 토큰
-   잎사귀 초록 · 크림 · 흙빛 갈색 · 테라코타 · 수확 노랑
+   프레시팜 디자인 토큰 v2
+   차콜 헤더 · 올리브 그린 · 와인 · 햇살 노랑 · 흰 바탕
+   (시장 느낌의 납작하고 또렷한 스타일)
    ─────────────────────────────────────────── */
 :root {
-  --cream: #fbf6ea;
-  --paper: #fffdf7;
-  --sand: #f3e9d2;
-  --line: #e9dcc0;
+  --ink: #222222;
+  --ink-2: #333333;
+  --mute: #6b6b6b;
+  --faint: #a3a3a3;
+  --line: #e6e6e6;
+  --snow: #fcfcfc;
+  --paper: #ffffff;
 
-  --leaf-50: #eef4e3;
-  --leaf-100: #dbe8c5;
-  --leaf-300: #9bc06f;
-  --leaf-500: #5f9444;
-  --leaf-600: #437a37;
-  --leaf-700: #2f5d3a;
-  --leaf-800: #234a2d;
-  --leaf-900: #17331f;
+  --leaf-50: #f1f6e4;
+  --leaf-100: #e1ecc4;
+  --leaf-500: #638b19;
+  --leaf-600: #557716;
+  --leaf-700: #4a6a12;
+  --leaf-900: #123b34;
 
-  --terracotta: #c8643b;
-  --terracotta-soft: #f6dccd;
-  --harvest: #e9b949;
-  --harvest-soft: #fbefc7;
+  --wine: #8c2131;
+  --wine-700: #741a28;
+  --wine-50: #f9e8ea;
 
-  --bark: #3b2a1e;
-  --bark-soft: #7a6552;
-  --bark-mute: #a89680;
+  --sun: #ffd21f;
+  --sun-soft: #fff6cc;
+  --wood: #a06a3a;
 }
 
 @theme inline {
-  --color-cream: var(--cream);
-  --color-paper: var(--paper);
-  --color-sand: var(--sand);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-mute: var(--mute);
+  --color-faint: var(--faint);
   --color-line: var(--line);
+  --color-snow: var(--snow);
+  --color-paper: var(--paper);
 
   --color-leaf-50: var(--leaf-50);
   --color-leaf-100: var(--leaf-100);
-  --color-leaf-300: var(--leaf-300);
   --color-leaf-500: var(--leaf-500);
   --color-leaf-600: var(--leaf-600);
   --color-leaf-700: var(--leaf-700);
-  --color-leaf-800: var(--leaf-800);
   --color-leaf-900: var(--leaf-900);
 
-  --color-terracotta: var(--terracotta);
-  --color-terracotta-soft: var(--terracotta-soft);
-  --color-harvest: var(--harvest);
-  --color-harvest-soft: var(--harvest-soft);
+  --color-wine: var(--wine);
+  --color-wine-700: var(--wine-700);
+  --color-wine-50: var(--wine-50);
 
-  --color-bark: var(--bark);
-  --color-bark-soft: var(--bark-soft);
-  --color-bark-mute: var(--bark-mute);
+  --color-sun: var(--sun);
+  --color-sun-soft: var(--sun-soft);
+  --color-wood: var(--wood);
 
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
     "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
-  --font-display: var(--font-jua), "Pretendard Variable", Pretendard, sans-serif;
-
-  --shadow-card: 0 1px 0 rgba(59, 42, 30, 0.04), 0 6px 18px -8px rgba(59, 42, 30, 0.18);
-  --shadow-lift: 0 10px 28px -10px rgba(47, 93, 58, 0.45);
+  /* 영문·숫자는 Montserrat, 한글은 Pretendard */
+  --font-heading: var(--font-montserrat), "Pretendard Variable", Pretendard, sans-serif;
 }
 
 html {
@@ -66,59 +65,79 @@ html {
 }
 
 body {
-  background-color: var(--cream);
-  color: var(--bark);
+  background-color: var(--snow);
+  color: var(--ink-2);
   font-family: var(--font-sans);
-  letter-spacing: -0.01em;
   word-break: keep-all;
 }
 
-/* 은은한 종이 질감 + 잎사귀 패턴 */
-.paper-bg {
-  background-color: var(--cream);
-  background-image: radial-gradient(rgba(122, 101, 82, 0.07) 1px, transparent 1px);
-  background-size: 18px 18px;
+/* 데스크톱에서 가운데 흰 패널 (모바일은 꽉 찬 화면) */
+.panel {
+  background: var(--paper);
+  max-width: 48rem;
+  margin-inline: auto;
 }
-
-.leaf-pattern {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.10' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 30c0-9 6-15 14-16 0 9-5 15-14 16z'/%3E%3Cpath d='M12 30l8-8'/%3E%3Cpath d='M48 62c0-8 5-13 12-14 0 8-4 13-12 14z'/%3E%3Cpath d='M48 62l7-7'/%3E%3Ccircle cx='58' cy='20' r='2.2'/%3E%3Ccircle cx='28' cy='58' r='1.8'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 72px 72px;
+@media (min-width: 768px) {
+  .panel {
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.06);
+  }
 }
 
 @layer components {
-  .card {
+  .eyebrow {
+    font-family: var(--font-heading);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--leaf-500);
+  }
+
+  .h-title {
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+  }
+
+  /* 상품·정보 타일: 납작한 흰 카드 */
+  .tile {
     background: var(--paper);
-    border: 1.5px solid var(--line);
-    border-radius: 1.5rem;
-    box-shadow: var(--shadow-card);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+
+  /* 와인색 안내 띠 */
+  .band {
+    background: var(--wine);
+    color: #fff;
+    text-align: center;
   }
 
   .field-label {
     display: block;
-    margin-bottom: 0.4rem;
-    font-size: 0.85rem;
+    margin-bottom: 0.35rem;
+    font-size: 0.82rem;
     font-weight: 700;
-    color: var(--leaf-800);
+    color: var(--ink);
   }
 
   .field {
     width: 100%;
-    background: var(--cream);
-    border: 1.5px solid var(--line);
-    border-radius: 1rem;
-    padding: 0.85rem 1rem;
+    background: var(--paper);
+    border: 1px solid #cfcfcf;
+    border-radius: 2px;
+    padding: 0.8rem 0.9rem;
     font-size: 1rem; /* iOS 확대 방지 */
-    color: var(--bark);
-    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    color: var(--ink);
+    transition: border-color 0.15s, box-shadow 0.15s;
   }
   .field::placeholder {
-    color: var(--bark-mute);
+    color: var(--faint);
   }
   .field:focus {
     outline: none;
-    background: var(--paper);
-    border-color: var(--leaf-600);
-    box-shadow: 0 0 0 4px rgba(95, 148, 68, 0.18);
+    border-color: var(--leaf-500);
+    box-shadow: 0 0 0 3px rgba(99, 139, 25, 0.25);
   }
 
   .btn-primary {
@@ -127,44 +146,52 @@ body {
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    background: var(--leaf-700);
-    color: #fffdf7;
-    font-weight: 800;
-    font-size: 1.05rem;
+    background: var(--wine);
+    color: #fff;
+    font-weight: 700;
+    font-size: 1.02rem;
     padding: 1rem 1.25rem;
-    border-radius: 1.1rem;
-    box-shadow: var(--shadow-lift), inset 0 -3px 0 rgba(0, 0, 0, 0.18);
-    transition: transform 0.12s, background 0.15s;
+    border-radius: 2px;
+    transition: background 0.15s, transform 0.1s;
   }
   .btn-primary:hover {
-    background: var(--leaf-800);
+    background: var(--wine-700);
   }
   .btn-primary:active {
-    transform: translateY(2px);
-    box-shadow: var(--shadow-lift);
+    transform: translateY(1px);
   }
   .btn-primary:disabled {
-    background: var(--bark-mute);
-    box-shadow: none;
+    background: var(--faint);
     cursor: not-allowed;
   }
 
-  .btn-ghost {
+  /* 흰 테두리 + 그림자 느낌의 버튼 (어두운 배경용) */
+  .btn-outline-dark {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    color: var(--leaf-700);
-    font-weight: 700;
-    padding: 0.7rem 1.1rem;
-    border-radius: 999px;
-    border: 1.5px solid var(--leaf-300);
-    background: var(--paper);
+    color: #fff;
+    font-weight: 600;
+    font-size: 0.95rem;
+    padding: 0.8rem 1.4rem;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 2px;
+    background: rgba(0, 0, 0, 0.25);
+    box-shadow: 3px 3px 0 rgba(255, 255, 255, 0.85);
   }
 
-  .ticket-divider {
-    border: 0;
-    border-top: 2px dashed var(--line);
+  .btn-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    color: var(--ink);
+    font-weight: 700;
+    padding: 0.75rem 1.3rem;
+    border: 1px solid var(--ink);
+    border-radius: 2px;
+    background: var(--paper);
   }
 }
 
@@ -178,13 +205,21 @@ body {
 }
 
 @keyframes rise {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .rise {
-  animation: rise 0.45s ease-out both;
+  animation: rise 0.4s ease-out both;
+}
+
+@keyframes glow {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 1; }
+}
+.glow {
+  animation: glow 3.5s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sway, .rise { animation: none; }
+  .sway, .rise, .glow { animation: none; }
 }

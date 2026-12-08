@@ -98,10 +98,10 @@ function OrderForm() {
 
   if (error) {
     return (
-      <div className="min-h-screen paper-bg flex items-center justify-center p-6">
-        <div className="card p-6 max-w-md w-full text-center">
-          <p className="font-display text-xl text-terracotta">{error}</p>
-          <a href="/" className="btn-ghost mt-4">
+      <div className="min-h-screen bg-snow flex items-center justify-center p-6">
+        <div className="tile p-6 max-w-md w-full text-center">
+          <p className="font-extrabold text-lg text-wine">{error}</p>
+          <a href="/" className="btn-outline mt-4">
             상품 목록으로
           </a>
         </div>
@@ -111,52 +111,51 @@ function OrderForm() {
 
   if (!product) {
     return (
-      <div className="min-h-screen paper-bg flex items-center justify-center">
-        <div className="text-center">
-          <Sprout className="w-12 h-12 mx-auto text-leaf-700 sway" />
-          <p className="font-display text-xl text-leaf-700 mt-2">상품 정보를 불러오는 중...</p>
+      <div className="min-h-screen bg-ink flex items-center justify-center">
+        <div className="text-center text-white">
+          <Sprout className="w-14 h-14 mx-auto sway" />
+          <p className="font-extrabold text-lg mt-2">상품 정보를 불러오는 중...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen paper-bg pb-10">
+    <div className="min-h-screen bg-snow pb-10">
       {/* 헤더 */}
       <PageHeader title="주문하기" subtitle="프레시팜" />
 
-      <main className="max-w-md mx-auto px-4 pt-3">
+      <main className="panel px-4 pt-6 pb-8">
         {/* 상품 카드 */}
-        <div className="card overflow-hidden mb-5">
-          <div className="p-2 pb-0">
-            {product.image_url ? (
-              <img
-                src={product.image_url}
-                alt={product.name}
-                className="w-full h-52 object-cover rounded-[1.2rem]"
-              />
-            ) : (
-              <div className="w-full h-52 bg-sand rounded-[1.2rem] grid place-items-center">
-                <span className="text-5xl">🍎</span>
-              </div>
-            )}
-          </div>
+        <div className="tile overflow-hidden mb-6">
+          {product.image_url ? (
+            <img
+              src={product.image_url}
+              alt={product.name}
+              className="w-full h-56 object-cover bg-[#efefef]"
+            />
+          ) : (
+            <div className="w-full h-56 bg-[#efefef] grid place-items-center">
+              <span className="text-5xl">🍎</span>
+            </div>
+          )}
           <div className="p-4">
-            <h2 className="font-bold text-lg text-bark">{product.name}</h2>
+            <h2 className="font-extrabold text-xl text-ink tracking-[-0.03em]">{product.name}</h2>
             {product.description && (
-              <p className="text-sm text-bark-soft mt-1">{product.description}</p>
+              <p className="text-sm text-mute mt-1">{product.description}</p>
             )}
             <div className="flex justify-between items-baseline mt-3">
-              <p className="font-display text-3xl text-leaf-700">
-                {product.price.toLocaleString()}원
+              <p className="font-heading font-extrabold text-3xl text-leaf-500">
+                {product.price.toLocaleString()}
+                <span className="font-sans text-lg ml-0.5">원</span>
               </p>
-              <p className="text-sm text-bark-mute font-semibold">재고 {product.stock}개</p>
+              <p className="text-sm text-mute font-semibold">재고 {product.stock}개</p>
             </div>
           </div>
         </div>
 
         {/* 주문 폼 */}
-        <form onSubmit={handleSubmit} className="card p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="field-label">이름</label>
             <input type="text" name="name" required className="field" placeholder="이름을 입력하세요" />
@@ -200,7 +199,7 @@ function OrderForm() {
           </button>
         </form>
 
-        <a href="/" className="block text-center text-sm text-bark-soft mt-6 underline">
+        <a href="/" className="block text-center text-sm text-mute mt-6 underline">
           상품 목록으로 돌아가기
         </a>
       </main>
@@ -210,7 +209,7 @@ function OrderForm() {
 
 export default function OrderPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-center font-display text-xl text-leaf-700">로딩 중...</div>}>
+    <Suspense fallback={<div className="p-6 text-center font-extrabold text-lg text-ink">로딩 중...</div>}>
       <OrderForm />
     </Suspense>
   )

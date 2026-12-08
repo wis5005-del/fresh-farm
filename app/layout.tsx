@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Jua } from "next/font/google";
+import { Montserrat } from "next/font/google";
 import "./globals.css";
 
-// 손글씨 느낌의 둥근 제목용 글꼴 (로고, 섹션 제목, 가격 강조)
-const jua = Jua({
-  variable: "--font-jua",
-  weight: "400",
+// 영문·숫자(가격, 라벨)용 글꼴
+const montserrat = Montserrat({
+  variable: "--font-montserrat",
+  weight: ["500", "600", "700", "800"],
+  style: ["normal", "italic"],
   subsets: ["latin"],
   display: "swap",
 });
@@ -16,14 +17,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#2f5d3a",
+  themeColor: "#222222",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" className={`${jua.variable} h-full antialiased`}>
+    <html lang="ko" className={`${montserrat.variable} h-full antialiased`}>
       <head>
         {/* 본문용 Pretendard (동적 서브셋: 필요한 글자만 내려받아요) */}
         <link
