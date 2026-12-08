@@ -62,17 +62,16 @@ CREATE POLICY product_templates_delete ON public.product_templates
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.product_templates TO anon, authenticated;
 
--- Storage: 기존 product-images 버킷의 templates/, products/ 경로로 사진을 올립니다.
--- 이미 버킷 전체에 anon 업로드 정책이 있다면 아래는 중복이지만 해가 없습니다.
-DROP POLICY IF EXISTS product_images_templates_insert ON storage.objects;
-CREATE POLICY product_images_templates_insert ON storage.objects
-  FOR INSERT TO anon, authenticated
-  WITH CHECK (bucket_id = 'product-images' AND (storage.foldername(name))[1] IN ('templates', 'products'));
+-- products 삭제 정책
+-- 기존 products에는 DELETE 정책이 없어 관리자 "삭제" 버튼과 DELETE API가 0행만 지우고 조용히 실패했습니다.
+-- insert/update가 이미 anon에 열려 있으므로 같은 수준으로 맞춥니다. (주문이 참조하는 상품은 FK로 보호됨)
+-- 되돌리려면: DROP POLICY "Enable delete for products" ON public.products;
+DROP POLICY IF EXISTS "Enable delete for products" ON public.products;
+CREATE POLICY "Enable delete for products" ON public.products
+  FOR DELETE TO public USING (true);
 
-DROP POLICY IF EXISTS product_images_templates_select ON storage.objects;
-CREATE POLICY product_images_templates_select ON storage.objects
-  FOR SELECT TO anon, authenticated
-  USING (bucket_id = 'product-images' AND (storage.foldername(name))[1] IN ('templates', 'products'));
+-- Storage: 기존 정책("Public upload product images", "Public read product images")이
+-- product-images 버킷 전체에 anon 업로드·읽기를 이미 허용하므로 추가 정책은 필요 없습니다.
 
 -- PostgREST가 새 테이블을 바로 인식하도록 스키마 캐시 새로고침
 NOTIFY pgrst, 'reload schema';
