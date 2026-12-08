@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
-import type { Product, ProductTemplate } from '@/types'
+import type { Product, ProductTemplate, TaxType } from '@/types'
 import { isScheduledFuture, publishLabel, todayKST } from '@/lib/kst'
 import { digits, isMissingTable, shortDate, toInt, won } from '@/lib/admin-ui'
 import { AdminShell, useAdminToast } from '@/components/admin/AdminShell'
 import { Sheet } from '@/components/admin/Sheet'
+import { CostTaxFields } from '@/components/admin/CostFields'
 import { ProductImage } from '@/components/ProductImage'
 import { CalendarIcon, CheckIcon, ChevronRightIcon, ClockOutlineIcon, ImageIcon, PlusIcon, SearchIcon } from '@/components/Icons'
 import {
@@ -17,13 +18,15 @@ import {
   type PublishValue,
 } from '@/components/PublishControl'
 
-type Pick = { price: string; stock: string }
+type Pick = { price: string; stock: string; cost: string; tax: TaxType }
 type TemplateDraft = {
   id?: string
   name: string
   description: string
   default_price: string
   default_stock: string
+  cost_price: string
+  tax_type: TaxType
   image_url: string
 }
 type ImportRow = {
@@ -34,6 +37,8 @@ type ImportRow = {
   image_url: string | null
   price: string
   stock: string
+  cost: string
+  tax: TaxType
   sort_order: number | null
 }
 
@@ -149,12 +154,15 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
         next[t.id] = {
           price: t.default_price != null ? String(t.default_price) : '',
           stock: t.default_stock != null ? String(t.default_stock) : '',
+          cost: t.cost_price != null ? String(t.cost_price) : '',
+          tax: t.tax_type === 'exempt' ? 'exempt' : 'taxable',
         }
       return next
     })
   }
-  const setPick = (id: string, field: keyof Pick, value: string) =>
+  const setPick = (id: string, field: 'price' | 'stock' | 'cost', value: string) =>
     setPicked((prev) => ({ ...prev, [id]: { ...prev[id], [field]: digits(value) } }))
+  const setPickTax = (id: string, tax: TaxType) => setPicked((prev) => ({ ...prev, [id]: { ...prev[id], tax } }))
 
   const doneToast = (n: number, publishAt: string | null) =>
     showToast(
@@ -177,6 +185,8 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
         image_url: t.image_url,
         price: toInt(picked[t.id].price),
         stock: toInt(picked[t.id].stock),
+        cost_price: picked[t.id].cost === '' ? null : toInt(picked[t.id].cost),
+        tax_type: picked[t.id].tax,
         sale_date: date,
         is_active: true,
         publish_at: publishAt,
@@ -193,7 +203,8 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
   }
 
   // ───────── 라이브러리 상품 추가·수정 ─────────
-  const openNewTemplate = () => setDraft({ name: '', description: '', default_price: '', default_stock: '', image_url: '' })
+  const openNewTemplate = () =>
+    setDraft({ name: '', description: '', default_price: '', default_stock: '', cost_price: '', tax_type: 'taxable', image_url: '' })
   const openEditTemplate = (t: ProductTemplate) =>
     setDraft({
       id: t.id,
@@ -201,6 +212,8 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       description: t.description || '',
       default_price: t.default_price != null ? String(t.default_price) : '',
       default_stock: t.default_stock != null ? String(t.default_stock) : '',
+      cost_price: t.cost_price != null ? String(t.cost_price) : '',
+      tax_type: t.tax_type === 'exempt' ? 'exempt' : 'taxable',
       image_url: t.image_url || '',
     })
 
@@ -238,6 +251,8 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       image_url: draft.image_url || null,
       default_price: draft.default_price === '' ? null : Number(draft.default_price),
       default_stock: draft.default_stock === '' ? null : Number(draft.default_stock),
+      cost_price: draft.cost_price === '' ? null : Number(draft.cost_price),
+      tax_type: draft.tax_type,
     }
     const supabase = createClient()
     const { error } = draft.id
@@ -313,6 +328,8 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
         image_url: p.image_url,
         price: String(p.price),
         stock: String(p.stock),
+        cost: p.cost_price != null ? String(p.cost_price) : '',
+        tax: p.tax_type === 'exempt' ? 'exempt' : 'taxable',
         sort_order: p.sort_order ?? null,
       })),
     })
@@ -334,6 +351,8 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       image_url: r.image_url,
       price: toInt(r.price),
       stock: toInt(r.stock),
+      cost_price: r.cost === '' ? null : toInt(r.cost),
+      tax_type: r.tax,
       sale_date: date,
       is_active: true,
       publish_at: publishAt,
@@ -446,6 +465,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
                       <span className="block text-body font-semibold text-text truncate">{t.name}</span>
                       <span className="block text-caption text-text-3 num truncate">
                         {t.default_price != null ? won(t.default_price) : '가격 미정'}
+                        {t.tax_type === 'exempt' ? ' · 면세' : ''}
                         {already ? ' · 등록됨' : ''}
                       </span>
                     </span>
@@ -464,6 +484,17 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
                       <span className="text-micro font-semibold text-text-3">재고(개)</span>
                       <input className="field num mt-1 !min-h-11 !py-2" inputMode="numeric" value={sel.stock} onChange={(e) => setPick(t.id, 'stock', e.target.value)} placeholder="0" />
                     </label>
+                    <div className="col-span-2">
+                      <CostTaxFields
+                        idPrefix={`pick-${t.id}`}
+                        cost={sel.cost}
+                        tax={sel.tax}
+                        onCost={(v) => setPick(t.id, 'cost', v)}
+                        onTax={(v) => setPickTax(t.id, v)}
+                        compact
+                        hint={false}
+                      />
+                    </div>
                   </div>
                 )}
               </li>
@@ -560,6 +591,14 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
                 <input id="t-stock" className="field num" inputMode="numeric" value={draft.default_stock} onChange={(e) => setDraft({ ...draft, default_stock: digits(e.target.value) })} placeholder="선택" />
               </div>
             </div>
+            <CostTaxFields
+              idPrefix="t"
+              cost={draft.cost_price}
+              tax={draft.tax_type}
+              onCost={(v) => setDraft({ ...draft, cost_price: v })}
+              onTax={(v) => setDraft({ ...draft, tax_type: v })}
+              costLabel="기본 매입가(원)"
+            />
             <div>
               <label className="field-label" htmlFor="t-desc">
                 설명 <span className="font-normal text-text-4">선택</span>
@@ -627,6 +666,17 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
                       <span className="text-micro font-semibold text-text-3">재고(개)</span>
                       <input className="field num mt-1 !min-h-11 !py-2" inputMode="numeric" value={r.stock} onChange={(e) => setImportRow(r.key, { stock: digits(e.target.value) })} />
                     </label>
+                    <div className="col-span-2">
+                      <CostTaxFields
+                        idPrefix={`imp-${r.key}`}
+                        cost={r.cost}
+                        tax={r.tax}
+                        onCost={(v) => setImportRow(r.key, { cost: v })}
+                        onTax={(v) => setImportRow(r.key, { tax: v })}
+                        compact
+                        hint={false}
+                      />
+                    </div>
                   </div>
                 )}
               </li>

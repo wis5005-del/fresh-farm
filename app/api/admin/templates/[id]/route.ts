@@ -7,10 +7,11 @@ import {
   requireAdmin,
   serverSupabase,
   str,
+  taxType,
   uploadImage,
 } from '@/lib/admin-api'
 
-/** PATCH /api/admin/templates/:id — name, description, default_price, default_stock, image | image_url */
+/** PATCH /api/admin/templates/:id — name, description, default_price, default_stock, cost_price, tax_type, image | image_url */
 export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/templates/[id]'>) {
   const denied = requireAdmin(request)
   if (denied) return denied
@@ -28,6 +29,9 @@ export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/temp
     if (fields.description !== undefined) patch.description = str(fields.description) ?? null
     if (fields.default_price !== undefined) patch.default_price = int(fields.default_price, 'default_price') ?? null
     if (fields.default_stock !== undefined) patch.default_stock = int(fields.default_stock, 'default_stock') ?? null
+    if (fields.cost_price !== undefined) patch.cost_price = int(fields.cost_price, 'cost_price') ?? null
+    const tax = taxType(fields.tax_type)
+    if (tax !== undefined) patch.tax_type = tax
     if (fields.image_url !== undefined) patch.image_url = str(fields.image_url) ?? null
     const b64 = str(fields.image ?? fields.image_base64)
     if (file || b64) patch.image_url = await uploadImage(supabase, { file, base64: b64, mime: str(fields.image_type) }, 'templates')

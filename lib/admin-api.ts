@@ -80,6 +80,15 @@ export function int(v: unknown, name: string): number | undefined {
   if (!Number.isFinite(n) || !Number.isInteger(n) || n < 0) throw new Error(`${name} must be a non-negative integer`)
   return n
 }
+/** 'taxable' | 'exempt' (한글 '과세' | '면세'도 허용). 비어 있으면 undefined */
+export function taxType(v: unknown): 'taxable' | 'exempt' | undefined {
+  const s = str(v)
+  if (s === undefined) return undefined
+  const t = s.toLowerCase()
+  if (t === 'taxable' || s === '과세') return 'taxable'
+  if (t === 'exempt' || s === '면세') return 'exempt'
+  throw new Error("tax_type must be 'taxable' or 'exempt'")
+}
 export function bool(v: unknown): boolean | undefined {
   if (v === undefined || v === null || v === '') return undefined
   if (typeof v === 'boolean') return v

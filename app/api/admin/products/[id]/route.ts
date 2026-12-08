@@ -9,13 +9,14 @@ import {
   requireAdmin,
   serverSupabase,
   str,
+  taxType,
   uploadImage,
 } from '@/lib/admin-api'
 import { parsePublishAt, todayKST } from '@/lib/kst'
 
 /**
  * PATCH /api/admin/products/:id
- * 바꿀 필드만 보내세요: name, description, price, stock, is_active, sale_date, sort_order,
+ * 바꿀 필드만 보내세요: name, description, price, stock, cost_price(원, null=지우기), tax_type('taxable'|'exempt'), is_active, sale_date, sort_order,
  * publish_at(ISO | "HH:MM" KST | null 또는 "now" = 바로 공개로 되돌리기),
  * image(base64) 또는 image_url(문자열, null이면 사진 삭제)
  */
@@ -39,6 +40,9 @@ export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/prod
     if (price !== undefined) patch.price = price
     const stock = int(fields.stock, 'stock')
     if (stock !== undefined) patch.stock = stock
+    if (fields.cost_price !== undefined) patch.cost_price = int(fields.cost_price, 'cost_price') ?? null
+    const tax = taxType(fields.tax_type)
+    if (tax !== undefined) patch.tax_type = tax
     const active = bool(fields.is_active)
     if (active !== undefined) patch.is_active = active
     const saleDate = date(fields.sale_date)

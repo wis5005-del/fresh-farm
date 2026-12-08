@@ -7,6 +7,7 @@ import {
   requireAdmin,
   serverSupabase,
   str,
+  taxType,
   uploadImage,
 } from '@/lib/admin-api'
 
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
 
 /**
  * POST /api/admin/templates
- * { name, default_price?, default_stock?, description?, image?(base64) | image_url? }
+ * { name, default_price?, default_stock?, cost_price?, tax_type?('taxable'|'exempt'), description?, image?(base64) | image_url? }
  * 또는 { from_product_id } 로 기존 판매 상품을 그대로 템플릿으로 저장
  */
 export async function POST(request: Request) {
@@ -64,6 +65,11 @@ export async function POST(request: Request) {
       image_url: imageUrl,
       default_price: int(fields.default_price, 'default_price') ?? (base?.price as number | undefined) ?? null,
       default_stock: int(fields.default_stock, 'default_stock') ?? (base?.stock as number | undefined) ?? null,
+      cost_price:
+        fields.cost_price === undefined
+          ? ((base?.cost_price as number | null | undefined) ?? null)
+          : (int(fields.cost_price, 'cost_price') ?? null),
+      tax_type: taxType(fields.tax_type) ?? (base?.tax_type as 'taxable' | 'exempt' | undefined) ?? 'taxable',
     }
     const { data, error } = await supabase.from('product_templates').insert(row).select('*').single()
     if (error) return fail(500, error.message)

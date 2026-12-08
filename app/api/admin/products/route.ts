@@ -9,6 +9,7 @@ import {
   requireAdmin,
   serverSupabase,
   str,
+  taxType,
   uploadImage,
   writeMode,
 } from '@/lib/admin-api'
@@ -84,6 +85,13 @@ async function createOne(
     imageUrl = await uploadImage(supabase, { file, base64: b64, mime: str(fields.image_type) }, 'products')
   }
 
+  // 매입가(원, 없으면 null)와 과세 구분(기본 과세). 템플릿에서 가져올 수도 있어요.
+  const costPrice =
+    fields.cost_price === undefined
+      ? ((template?.cost_price as number | null | undefined) ?? null)
+      : (int(fields.cost_price, 'cost_price') ?? null)
+  const tax = taxType(fields.tax_type) ?? (template?.tax_type as 'taxable' | 'exempt' | undefined) ?? 'taxable'
+
   const saleDate = date(fields.sale_date) ?? todayKST()
   const row: Record<string, unknown> = {
     name,
@@ -91,6 +99,8 @@ async function createOne(
     price,
     stock,
     image_url: imageUrl,
+    cost_price: costPrice,
+    tax_type: tax,
     sale_date: saleDate,
     is_active: bool(fields.is_active) ?? true,
     // 생략/null/"now" = 즉시 공개, "HH:MM" = sale_date의 그 시각(KST), ISO = 그 시각
@@ -106,7 +116,7 @@ async function createOne(
   if (bool(fields.save_as_template)) {
     const { data: tpl, error: tErr } = await supabase
       .from('product_templates')
-      .insert({ name, description, image_url: imageUrl, default_price: price, default_stock: stock })
+      .insert({ name, description, image_url: imageUrl, default_price: price, default_stock: stock, cost_price: costPrice, tax_type: tax })
       .select('*')
       .single()
     if (tErr) throw new Error(`product created (id ${product.id}) but template save failed: ${tErr.message}`)
@@ -117,7 +127,7 @@ async function createOne(
 
 /**
  * POST /api/admin/products
- * 단건: { name, price, stock, sale_date?, publish_at?(ISO | "HH:MM" KST | null=바로 공개), description?, image?(base64), image_url?, template_id?, save_as_template? }
+ * 단건: { name, price, stock, cost_price?(원, 1개당 매입가), tax_type?('taxable'=과세(기본) | 'exempt'=면세), sale_date?, publish_at?(ISO | "HH:MM" KST | null=바로 공개), description?, image?(base64), image_url?, template_id?, save_as_template? }
  * 여러 건: { items: [ ...위와 같은 객체 ] }  (각 항목은 따로 처리되어 결과가 항목별로 돌아옵니다)
  * multipart/form-data도 됩니다(파일 필드 이름: image).
  */

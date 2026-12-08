@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
-import type { Product } from '@/types'
+import type { Product, TaxType } from '@/types'
 import { isScheduledFuture, publishLabel, todayKST } from '@/lib/kst'
 import { addDays, digits, isMissingTable, shortDate, toInt, won } from '@/lib/admin-ui'
 import { AdminShell, useAdminToast } from '@/components/admin/AdminShell'
 import { Sheet } from '@/components/admin/Sheet'
+import { CostTaxFields } from '@/components/admin/CostFields'
 import { ProductImage } from '@/components/ProductImage'
 import { BackIcon, CalendarIcon, ChevronRightIcon, ImageIcon, PlusIcon } from '@/components/Icons'
 import {
@@ -24,6 +25,12 @@ type Draft = {
   description: string
   price: string
   stock: string
+  cost: string
+  tax: TaxType
+  // 수정 전 값(바뀌었는지 비교용)
+  origCost: string
+  origTax: TaxType
+  applyPast: boolean
   image_url: string
   sale_date: string
   is_active: boolean
@@ -105,6 +112,11 @@ function Products() {
       description: '',
       price: '',
       stock: '',
+      cost: '',
+      tax: 'taxable',
+      origCost: '',
+      origTax: 'taxable',
+      applyPast: false,
       image_url: '',
       sale_date: all ? today : date,
       is_active: true,
@@ -120,6 +132,12 @@ function Products() {
       description: p.description || '',
       price: String(p.price),
       stock: String(p.stock),
+      cost: p.cost_price != null ? String(p.cost_price) : '',
+      tax: p.tax_type === 'exempt' ? 'exempt' : 'taxable',
+      origCost: p.cost_price != null ? String(p.cost_price) : '',
+      origTax: p.tax_type === 'exempt' ? 'exempt' : 'taxable',
+      // 매입가를 처음 입력하는 경우엔 지난 주문에도 채우는 게 기본
+      applyPast: p.cost_price == null,
       image_url: p.image_url || '',
       sale_date: p.sale_date || today,
       is_active: p.is_active,
@@ -168,6 +186,8 @@ function Products() {
       description: draft.description.trim() || null,
       price,
       stock,
+      cost_price: draft.cost === '' ? null : Number(draft.cost),
+      tax_type: draft.tax,
       image_url: draft.image_url || null,
       sale_date: draft.sale_date,
       is_active: draft.is_active,
@@ -182,6 +202,16 @@ function Products() {
       return
     }
     let note = draft.id ? '수정했어요' : '등록했어요'
+    // 이미 받은 주문에도 반영 (선택). 매입가를 처음 넣는 경우엔 비어 있던 항목만 채워서 기존 스냅샷을 지키지 않아도 되는 부분만 건드립니다.
+    if (draft.id && (draft.cost !== draft.origCost || draft.tax !== draft.origTax) && draft.applyPast) {
+      const r = await supabase.rpc('apply_product_cost_to_orders', {
+        p_product_id: draft.id,
+        p_cost_price: row.cost_price,
+        p_tax_type: row.tax_type,
+        p_only_missing: draft.origCost === '' && draft.origTax === draft.tax,
+      })
+      note = r.error ? `${note} (지난 주문 반영은 실패했어요)` : r.data > 0 ? `${note} · 지난 주문 ${r.data}건에도 반영` : note
+    }
     if (draft.saveTemplate && !templateNames.has(row.name)) {
       const t = await supabase.from('product_templates').insert({
         name: row.name,
@@ -189,6 +219,8 @@ function Products() {
         image_url: row.image_url,
         default_price: price,
         default_stock: stock,
+        cost_price: row.cost_price,
+        tax_type: row.tax_type,
       })
       note = t.error ? `${note} (라이브러리 저장은 실패했어요)` : `${note} · 라이브러리에도 저장했어요`
     }
@@ -219,6 +251,8 @@ function Products() {
         image_url: draft.image_url || null,
         default_price: toInt(draft.price) || 0,
         default_stock: toInt(draft.stock) || 0,
+        cost_price: draft.cost === '' ? null : Number(draft.cost),
+        tax_type: draft.tax,
       })
     setBusy(false)
     if (error) {
@@ -243,6 +277,8 @@ function Products() {
     await load()
     showToast('삭제했어요')
   }
+
+  const costChanged = !!draft && draft.id !== undefined && (draft.cost !== draft.origCost || draft.tax !== draft.origTax)
 
   const invalid =
     !draft ||
@@ -326,9 +362,10 @@ function Products() {
                     <span className={`block text-body font-semibold truncate ${p.is_active ? 'text-text' : 'text-text-3'}`}>{p.name}</span>
                     <span className="block text-caption text-text-3 num truncate">
                       {won(p.price)} · 재고 {p.stock}
+                      {p.tax_type === 'exempt' ? ' · 면세' : ''}
                       {all && p.sale_date ? ` · ${p.sale_date.slice(5).replace('-', '/')}` : ''}
                     </span>
-                    {(scheduled || p.stock <= 0 || !p.is_active) && (
+                    {(scheduled || p.stock <= 0 || !p.is_active || p.cost_price == null) && (
                       <span className="mt-1 flex gap-1.5">
                         {!p.is_active && <span className="h-5 px-2 rounded-full bg-fill text-text-3 text-micro leading-5 font-semibold">숨김</span>}
                         {scheduled && p.publish_at && (
@@ -337,6 +374,7 @@ function Products() {
                           </span>
                         )}
                         {p.stock <= 0 && <span className="h-5 px-2 rounded-full bg-fill text-text-2 text-micro leading-5 font-semibold">품절</span>}
+                        {p.cost_price == null && <span className="h-5 px-2 rounded-full bg-amber-100 text-amber-700 text-micro leading-5 font-semibold">매입가 없음</span>}
                       </span>
                     )}
                   </span>
@@ -412,6 +450,23 @@ function Products() {
                 <input id="p-stock" className="field num" inputMode="numeric" value={draft.stock} onChange={(e) => setDraft({ ...draft, stock: digits(e.target.value) })} required />
               </div>
             </div>
+
+            <CostTaxFields
+              idPrefix="p"
+              cost={draft.cost}
+              tax={draft.tax}
+              onCost={(v) => setDraft({ ...draft, cost: v })}
+              onTax={(v) => setDraft({ ...draft, tax: v })}
+            />
+            {costChanged && (
+              <label className="flex items-center justify-between gap-3 -mt-1 px-1 min-h-11 text-caption font-medium text-text-2">
+                <span>
+                  이미 받은 주문에도 반영
+                  <span className="block text-micro font-normal text-text-3">끄면 지난 주문의 이익은 그대로 유지돼요</span>
+                </span>
+                <input type="checkbox" className="w-6 h-6 accent-[#1F5C3F] shrink-0" checked={draft.applyPast} onChange={(e) => setDraft({ ...draft, applyPast: e.target.checked })} />
+              </label>
+            )}
 
             <div className="rounded-2xl bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line-soft)]">
               <PublishControl value={draft.publish} onChange={(v) => setDraft({ ...draft, publish: v })} saleDate={draft.sale_date} label="공개 시간" />

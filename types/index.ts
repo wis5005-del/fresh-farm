@@ -1,3 +1,5 @@
+export type TaxType = 'taxable' | 'exempt'
+
 export interface Product {
   id: string
   name: string
@@ -9,6 +11,10 @@ export interface Product {
   sale_date: string | null
   publish_at: string | null
   sort_order: number | null
+  /** 상품 1개당 매입가(원). null = 미입력 */
+  cost_price?: number | null
+  /** 과세(기본) | 면세 */
+  tax_type?: TaxType
   created_at: string
 }
 
@@ -31,6 +37,9 @@ export interface OrderItem {
   product_name: string
   quantity: number
   price: number
+  /** 주문 시점 매입가 스냅샷. null = 당시 미입력 */
+  cost_price?: number | null
+  tax_type?: TaxType
 }
 export interface ProductTemplate {
   id: string
@@ -39,6 +48,8 @@ export interface ProductTemplate {
   image_url: string | null
   default_price: number | null
   default_stock: number | null
+  cost_price?: number | null
+  tax_type?: TaxType
   sort_order: number | null
   created_at: string
   updated_at: string

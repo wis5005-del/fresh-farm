@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase'
-import { dateKST, publishLabel, todayKST } from '@/lib/kst'
+import { publishLabel, todayKST } from '@/lib/kst'
 import { shortDate, won } from '@/lib/admin-ui'
 import type { OrderItem } from '@/types'
+import { fetchDaily, fetchMissing, totalsOf, type MissingCost, type Totals } from '@/lib/sales'
 import { AdminShell, adminLogout, useAdminToast } from '@/components/admin/AdminShell'
 import { MoreMenu } from '@/components/admin/MoreMenu'
 import { ChevronRightIcon, PlusIcon } from '@/components/Icons'
@@ -63,6 +64,20 @@ function Dashboard() {
   const [filter, setFilter] = useState<Filter>('active')
   const [open, setOpen] = useState<string | null>(null)
   const [limit, setLimit] = useState(PAGE)
+  const [sales, setSales] = useState<{ totals: Totals; missing: MissingCost[] } | null>(null)
+  const [salesError, setSalesError] = useState(false)
+
+  // 오늘 매출·매입·이익은 DB에서 한국 시간 기준으로 집계 (취소 주문 제외)
+  const loadSales = useCallback(async (t: string) => {
+    const supabase = createClient()
+    const [rows, miss] = await Promise.all([fetchDaily(supabase, t, t), fetchMissing(supabase, t, t)])
+    if (!rows) {
+      setSalesError(true)
+      return
+    }
+    setSalesError(false)
+    setSales({ totals: totalsOf(rows), missing: miss ?? [] })
+  }, [])
 
   const load = useCallback(async () => {
     const supabase = createClient()
@@ -74,6 +89,7 @@ function Dashboard() {
     setToday(t)
     if (o.error) showToast('주문을 불러오지 못했어요', 'error')
     setOrders((o.data || []) as OrderRow[])
+    await loadSales(t)
     if (p.data) {
       const now = Date.now()
       setProductStats({
@@ -82,7 +98,7 @@ function Dashboard() {
       })
     }
     setLoading(false)
-  }, [showToast])
+  }, [showToast, loadSales])
 
   useEffect(() => {
     Promise.resolve().then(load)
@@ -98,13 +114,9 @@ function Dashboard() {
       return
     }
     showToast(`${STATUS[status]?.label ?? status}(으)로 바꿨어요`)
+    // 취소 ↔ 다른 상태로 바뀌면 오늘 매출이 달라지므로 다시 집계
+    if (today) loadSales(today)
   }
-
-  // 오늘 주문 수·매출 (한국 시간 기준, 계산 방식은 기존과 동일)
-  const stats = useMemo(() => {
-    const list = orders.filter((o) => today && dateKST(new Date(o.created_at)) === today)
-    return { count: list.length, total: list.reduce((s, o) => s + o.total_amount, 0) }
-  }, [orders, today])
 
   const counts = useMemo(
     () => ({
@@ -125,19 +137,7 @@ function Dashboard() {
   return (
     <main className="container-narrow pt-5 pb-16">
       {/* 오늘 */}
-      <section className="card p-5">
-        <p className="text-caption font-semibold text-text-3">오늘 · {today ? shortDate(today) : ''}</p>
-        <div className="mt-3 grid grid-cols-2 gap-4">
-          <div>
-            <p className="text-micro text-text-3">주문</p>
-            <p className="mt-0.5 text-display font-bold num text-text">{loading ? '–' : `${stats.count}건`}</p>
-          </div>
-          <div>
-            <p className="text-micro text-text-3">매출</p>
-            <p className="mt-0.5 text-display font-bold num text-text">{loading ? '–' : won(stats.total)}</p>
-          </div>
-        </div>
-      </section>
+      <TodayCard today={today} loading={loading} sales={sales} error={salesError} />
 
       {/* 주요 동작 */}
       <a href="/admin/library" className="btn btn-primary mt-3">
@@ -148,6 +148,10 @@ function Dashboard() {
           판매 상품 {productStats ? `${productStats.total}개` : ''}
           {productStats && productStats.scheduled > 0 && <span className="ml-2 text-caption font-semibold text-amber-700">예약 {productStats.scheduled}</span>}
         </span>
+        <ChevronRightIcon className="w-5 h-5 text-text-4" />
+      </a>
+      <a href="/admin/sales" className="mt-2 flex items-center h-12 px-4 rounded-xl bg-surface shadow-[inset_0_0_0_1px_var(--line-soft)] text-body font-medium text-text">
+        <span className="flex-1">매출 리포트 <span className="text-caption font-normal text-text-3">요일별·일별</span></span>
         <ChevronRightIcon className="w-5 h-5 text-text-4" />
       </a>
 
@@ -297,5 +301,100 @@ function Dashboard() {
         )}
       </section>
     </main>
+  )
+}
+
+function TodayCard({
+  today,
+  loading,
+  sales,
+  error,
+}: {
+  today: string
+  loading: boolean
+  sales: { totals: Totals; missing: MissingCost[] } | null
+  error: boolean
+}) {
+  const t = sales?.totals
+  const ready = !loading && !!t
+  const dash = '–'
+  const missing = sales?.missing ?? []
+  const profitTone = !ready ? 'text-text' : t!.profit < 0 ? 'text-danger' : 'text-accent'
+  return (
+    <section className="card p-5" aria-label="오늘 매출">
+      <div className="flex items-baseline justify-between">
+        <p className="text-caption font-semibold text-text-3">오늘 · {today ? shortDate(today) : ''}</p>
+        <p className="text-caption text-text-3 num">{ready ? `주문 ${t!.orders}건` : ''}</p>
+      </div>
+
+      <p className="mt-3 text-micro text-text-3">매출</p>
+      <p className="mt-0.5 text-display font-bold num text-text" data-testid="today-sales">
+        {ready ? won(t!.sales) : dash}
+      </p>
+
+      <div className="mt-4 grid grid-cols-2 gap-4 pt-4 border-t border-line-soft">
+        <div>
+          <p className="text-micro text-text-3">매입금</p>
+          <p className="mt-0.5 text-title font-bold num text-text" data-testid="today-cost">
+            {ready ? won(t!.cost) : dash}
+          </p>
+        </div>
+        <div>
+          <p className="text-micro text-text-3">순이익</p>
+          <p className={`mt-0.5 text-title font-bold num ${profitTone}`} data-testid="today-profit">
+            {ready ? won(t!.profit) : dash}
+          </p>
+        </div>
+      </div>
+
+      {ready && (
+        <details className="group mt-4 pt-1 border-t border-line-soft">
+          <summary className="min-h-11 flex items-center justify-between gap-2 cursor-pointer list-none text-caption text-text-2">
+            <span className="num">
+              <span className="font-semibold text-text">과세</span> {won(t!.taxable)}
+              <span className="mx-1.5 text-text-4">·</span>
+              <span className="font-semibold text-text">면세</span> {won(t!.exempt)}
+            </span>
+            <ChevronRightIcon className="w-4 h-4 text-text-4 shrink-0 transition-transform group-open:rotate-90" />
+          </summary>
+          <dl className="pb-1 space-y-1.5 text-caption num">
+            <div className="flex justify-between">
+              <dt className="text-text-3">과세 매출 (부가세 포함)</dt>
+              <dd className="text-text">{won(t!.taxable)}</dd>
+            </div>
+            <div className="flex justify-between pl-3">
+              <dt className="text-text-3">공급가액</dt>
+              <dd className="text-text-2" data-testid="today-supply">{won(t!.supply)}</dd>
+            </div>
+            <div className="flex justify-between pl-3">
+              <dt className="text-text-3">부가세</dt>
+              <dd className="text-text-2" data-testid="today-vat">{won(t!.vat)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-text-3">면세 매출</dt>
+              <dd className="text-text">{won(t!.exempt)}</dd>
+            </div>
+          </dl>
+        </details>
+      )}
+
+      {ready && t!.missingLines > 0 && (
+        <a
+          href={`/admin/products?date=${today}`}
+          className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3.5 py-3 text-caption text-amber-800"
+          data-testid="missing-warning"
+        >
+          <span className="flex-1 leading-5">
+            <span className="font-semibold">매입가 미입력 {missing.length}개</span>
+            <span className="block text-amber-700 truncate">
+              {missing.slice(0, 3).map((m) => m.product_name).join(', ')}
+              {missing.length > 3 ? ` 외 ${missing.length - 3}개` : ''} · 매입금 0원으로 계산돼요
+            </span>
+          </span>
+          <ChevronRightIcon className="w-4 h-4 mt-0.5 shrink-0" />
+        </a>
+      )}
+      {error && <p className="mt-3 text-caption text-danger">매출을 집계하지 못했어요. 새로고침해 주세요.</p>}
+    </section>
   )
 }
