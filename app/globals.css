@@ -1,26 +1,190 @@
 @import "tailwindcss";
 
+/* ───────────────────────────────────────────
+   프레시팜 디자인 토큰
+   잎사귀 초록 · 크림 · 흙빛 갈색 · 테라코타 · 수확 노랑
+   ─────────────────────────────────────────── */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --cream: #fbf6ea;
+  --paper: #fffdf7;
+  --sand: #f3e9d2;
+  --line: #e9dcc0;
+
+  --leaf-50: #eef4e3;
+  --leaf-100: #dbe8c5;
+  --leaf-300: #9bc06f;
+  --leaf-500: #5f9444;
+  --leaf-600: #437a37;
+  --leaf-700: #2f5d3a;
+  --leaf-800: #234a2d;
+  --leaf-900: #17331f;
+
+  --terracotta: #c8643b;
+  --terracotta-soft: #f6dccd;
+  --harvest: #e9b949;
+  --harvest-soft: #fbefc7;
+
+  --bark: #3b2a1e;
+  --bark-soft: #7a6552;
+  --bark-mute: #a89680;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-cream: var(--cream);
+  --color-paper: var(--paper);
+  --color-sand: var(--sand);
+  --color-line: var(--line);
+
+  --color-leaf-50: var(--leaf-50);
+  --color-leaf-100: var(--leaf-100);
+  --color-leaf-300: var(--leaf-300);
+  --color-leaf-500: var(--leaf-500);
+  --color-leaf-600: var(--leaf-600);
+  --color-leaf-700: var(--leaf-700);
+  --color-leaf-800: var(--leaf-800);
+  --color-leaf-900: var(--leaf-900);
+
+  --color-terracotta: var(--terracotta);
+  --color-terracotta-soft: var(--terracotta-soft);
+  --color-harvest: var(--harvest);
+  --color-harvest-soft: var(--harvest-soft);
+
+  --color-bark: var(--bark);
+  --color-bark-soft: var(--bark-soft);
+  --color-bark-mute: var(--bark-mute);
+
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
+    "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --font-display: var(--font-jua), "Pretendard Variable", Pretendard, sans-serif;
+
+  --shadow-card: 0 1px 0 rgba(59, 42, 30, 0.04), 0 6px 18px -8px rgba(59, 42, 30, 0.18);
+  --shadow-lift: 0 10px 28px -10px rgba(47, 93, 58, 0.45);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--cream);
+  color: var(--bark);
+  font-family: var(--font-sans);
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+/* 은은한 종이 질감 + 잎사귀 패턴 */
+.paper-bg {
+  background-color: var(--cream);
+  background-image: radial-gradient(rgba(122, 101, 82, 0.07) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.leaf-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.10' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 30c0-9 6-15 14-16 0 9-5 15-14 16z'/%3E%3Cpath d='M12 30l8-8'/%3E%3Cpath d='M48 62c0-8 5-13 12-14 0 8-4 13-12 14z'/%3E%3Cpath d='M48 62l7-7'/%3E%3Ccircle cx='58' cy='20' r='2.2'/%3E%3Ccircle cx='28' cy='58' r='1.8'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+@layer components {
+  .card {
+    background: var(--paper);
+    border: 1.5px solid var(--line);
+    border-radius: 1.5rem;
+    box-shadow: var(--shadow-card);
+  }
+
+  .field-label {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--leaf-800);
+  }
+
+  .field {
+    width: 100%;
+    background: var(--cream);
+    border: 1.5px solid var(--line);
+    border-radius: 1rem;
+    padding: 0.85rem 1rem;
+    font-size: 1rem; /* iOS 확대 방지 */
+    color: var(--bark);
+    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  }
+  .field::placeholder {
+    color: var(--bark-mute);
+  }
+  .field:focus {
+    outline: none;
+    background: var(--paper);
+    border-color: var(--leaf-600);
+    box-shadow: 0 0 0 4px rgba(95, 148, 68, 0.18);
+  }
+
+  .btn-primary {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background: var(--leaf-700);
+    color: #fffdf7;
+    font-weight: 800;
+    font-size: 1.05rem;
+    padding: 1rem 1.25rem;
+    border-radius: 1.1rem;
+    box-shadow: var(--shadow-lift), inset 0 -3px 0 rgba(0, 0, 0, 0.18);
+    transition: transform 0.12s, background 0.15s;
+  }
+  .btn-primary:hover {
+    background: var(--leaf-800);
+  }
+  .btn-primary:active {
+    transform: translateY(2px);
+    box-shadow: var(--shadow-lift);
+  }
+  .btn-primary:disabled {
+    background: var(--bark-mute);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    color: var(--leaf-700);
+    font-weight: 700;
+    padding: 0.7rem 1.1rem;
+    border-radius: 999px;
+    border: 1.5px solid var(--leaf-300);
+    background: var(--paper);
+  }
+
+  .ticket-divider {
+    border: 0;
+    border-top: 2px dashed var(--line);
+  }
+}
+
+@keyframes sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(5deg); }
+}
+.sway {
+  transform-origin: 50% 100%;
+  animation: sway 2.6s ease-in-out infinite;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rise {
+  animation: rise 0.45s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sway, .rise { animation: none; }
 }

@@ -3,6 +3,8 @@
 import { useState, useEffect, Suspense } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { PageHeader } from '@/components/PageHeader'
+import { Sprout } from '@/components/Logo'
 
 function OrderForm() {
   const searchParams = useSearchParams()
@@ -96,10 +98,10 @@ function OrderForm() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-[#f7f5f2] flex items-center justify-center p-6">
-        <div className="bg-white rounded-2xl p-6 max-w-md w-full text-center border border-[#e5e0d8]">
-          <p className="text-red-600">{error}</p>
-          <a href="/" className="text-[#2d5a3d] underline mt-4 inline-block">
+      <div className="min-h-screen paper-bg flex items-center justify-center p-6">
+        <div className="card p-6 max-w-md w-full text-center">
+          <p className="font-display text-xl text-terracotta">{error}</p>
+          <a href="/" className="btn-ghost mt-4">
             상품 목록으로
           </a>
         </div>
@@ -109,81 +111,64 @@ function OrderForm() {
 
   if (!product) {
     return (
-      <div className="min-h-screen bg-[#f7f5f2] flex items-center justify-center">
-        <p className="text-[#5c4a3a]">상품 정보를 불러오는 중...</p>
+      <div className="min-h-screen paper-bg flex items-center justify-center">
+        <div className="text-center">
+          <Sprout className="w-12 h-12 mx-auto text-leaf-700 sway" />
+          <p className="font-display text-xl text-leaf-700 mt-2">상품 정보를 불러오는 중...</p>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f5f2]">
+    <div className="min-h-screen paper-bg pb-10">
       {/* 헤더 */}
-      <header className="bg-[#2d5a3d] text-white">
-        <div className="max-w-md mx-auto px-4 py-4 flex items-center gap-3">
-          <a href="/" className="text-white/80 hover:text-white">
-            ←
-          </a>
-          <div>
-            <h1 className="text-lg font-bold">주문하기</h1>
-            <p className="text-xs text-[#c5d9cc]">프레시 팜</p>
-          </div>
-        </div>
-      </header>
+      <PageHeader title="주문하기" subtitle="프레시팜" />
 
-      <main className="max-w-md mx-auto px-4 py-6">
+      <main className="max-w-md mx-auto px-4 pt-3">
         {/* 상품 카드 */}
-        <div className="bg-white rounded-2xl overflow-hidden border border-[#e5e0d8] mb-6">
-          {product.image_url ? (
-            <img
-              src={product.image_url}
-              alt={product.name}
-              className="w-full h-52 object-cover"
-            />
-          ) : (
-            <div className="w-full h-52 bg-[#f0ebe3] flex items-center justify-center">
-              <span className="text-5xl">🍎</span>
-            </div>
-          )}
-          <div className="p-4">
-            <h2 className="font-semibold text-lg text-[#3d3229]">{product.name}</h2>
-            {product.description && (
-              <p className="text-sm text-gray-500 mt-1">{product.description}</p>
+        <div className="card overflow-hidden mb-5">
+          <div className="p-2 pb-0">
+            {product.image_url ? (
+              <img
+                src={product.image_url}
+                alt={product.name}
+                className="w-full h-52 object-cover rounded-[1.2rem]"
+              />
+            ) : (
+              <div className="w-full h-52 bg-sand rounded-[1.2rem] grid place-items-center">
+                <span className="text-5xl">🍎</span>
+              </div>
             )}
-            <div className="flex justify-between items-center mt-3">
-              <p className="font-bold text-xl text-[#2d5a3d]">
+          </div>
+          <div className="p-4">
+            <h2 className="font-bold text-lg text-bark">{product.name}</h2>
+            {product.description && (
+              <p className="text-sm text-bark-soft mt-1">{product.description}</p>
+            )}
+            <div className="flex justify-between items-baseline mt-3">
+              <p className="font-display text-3xl text-leaf-700">
                 {product.price.toLocaleString()}원
               </p>
-              <p className="text-sm text-gray-400">재고 {product.stock}개</p>
+              <p className="text-sm text-bark-mute font-semibold">재고 {product.stock}개</p>
             </div>
           </div>
         </div>
 
         {/* 주문 폼 */}
-        <form onSubmit={handleSubmit} className="bg-white rounded-2xl p-5 border border-[#e5e0d8] space-y-4">
+        <form onSubmit={handleSubmit} className="card p-5 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-[#3d3229] mb-1.5">이름</label>
-            <input
-              type="text"
-              name="name"
-              required
-              className="w-full border border-[#e5e0d8] rounded-xl px-4 py-3 focus:outline-none focus:border-[#2d5a3d]"
-              placeholder="이름을 입력하세요"
-            />
+            <label className="field-label">이름</label>
+            <input type="text" name="name" required className="field" placeholder="이름을 입력하세요" />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[#3d3229] mb-1.5">연락처</label>
-            <input
-              type="tel"
-              name="phone"
-              required
-              className="w-full border border-[#e5e0d8] rounded-xl px-4 py-3 focus:outline-none focus:border-[#2d5a3d]"
-              placeholder="010-0000-0000"
-            />
+            <label className="field-label">연락처</label>
+            <input type="tel" name="phone" required className="field" placeholder="010-0000-0000" />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[#3d3229] mb-1.5">수량</label>
+            <label className="field-label">수량</label>
             <input
               type="number"
               name="quantity"
@@ -191,40 +176,31 @@ function OrderForm() {
               max={product.stock}
               defaultValue="1"
               required
-              className="w-full border border-[#e5e0d8] rounded-xl px-4 py-3 focus:outline-none focus:border-[#2d5a3d]"
+              className="field"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[#3d3229] mb-1.5">픽업 시간</label>
-            <input
-              type="text"
-              name="pickupTime"
-              className="w-full border border-[#e5e0d8] rounded-xl px-4 py-3 focus:outline-none focus:border-[#2d5a3d]"
-              placeholder="예: 14:00 ~ 15:00"
-            />
+            <label className="field-label">픽업 시간</label>
+            <input type="text" name="pickupTime" className="field" placeholder="예: 14:00 ~ 15:00" />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[#3d3229] mb-1.5">요청사항</label>
+            <label className="field-label">요청사항</label>
             <textarea
               name="memo"
-              className="w-full border border-[#e5e0d8] rounded-xl px-4 py-3 focus:outline-none focus:border-[#2d5a3d]"
+              className="field"
               rows={3}
               placeholder="추가 요청사항이 있으면 적어주세요"
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-[#2d5a3d] text-white py-4 rounded-xl font-medium hover:bg-[#234a32] disabled:bg-gray-400 transition-colors"
-          >
+          <button type="submit" disabled={loading} className="btn-primary">
             {loading ? '주문 중...' : '주문하기'}
           </button>
         </form>
 
-        <a href="/" className="block text-center text-sm text-gray-500 mt-6 underline">
+        <a href="/" className="block text-center text-sm text-bark-soft mt-6 underline">
           상품 목록으로 돌아가기
         </a>
       </main>
@@ -234,7 +210,7 @@ function OrderForm() {
 
 export default function OrderPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-center text-[#5c4a3a]">로딩 중...</div>}>
+    <Suspense fallback={<div className="p-6 text-center font-display text-xl text-leaf-700">로딩 중...</div>}>
       <OrderForm />
     </Suspense>
   )
