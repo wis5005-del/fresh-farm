@@ -1,6 +1,6 @@
 'use client'
 
-import { isoToKstInput, kstInputToISO } from '@/lib/kst'
+import { isScheduledFuture, isoToKstInput, kstInputToISO } from '@/lib/kst'
 
 export type PublishValue = {
   mode: 'now' | 'scheduled'
@@ -33,21 +33,23 @@ export function PublishControl({
   value,
   onChange,
   saleDate,
-  label = '공개 시간',
+  label = '',
 }: {
   value: PublishValue
   onChange: (v: PublishValue) => void
   saleDate: string
   label?: string
 }) {
-  const past = value.mode === 'scheduled' && (() => {
-    const iso = kstInputToISO(value.at)
-    return !!iso && new Date(iso).getTime() <= Date.now()
-  })()
+  const iso = value.mode === 'scheduled' ? kstInputToISO(value.at) : null
+  const past = !!iso && !isScheduledFuture(iso)
 
   return (
     <div>
-      <p className="field-label">{label} <span className="font-normal text-text-4">(한국 시간)</span></p>
+      {label && (
+        <p className="field-label">
+          {label} <span className="font-normal text-text-4">(한국 시간)</span>
+        </p>
+      )}
       <div className="grid grid-cols-2 p-1 rounded-xl bg-fill" role="radiogroup" aria-label={label}>
         {(
           [
@@ -88,7 +90,7 @@ export function PublishControl({
           <p className={`mt-1.5 text-micro ${past ? 'text-danger' : 'text-text-3'}`}>
             {past
               ? '이미 지난 시간이라 등록하면 바로 공개돼요.'
-              : '이 시간이 되면 고객 화면에 자동으로 나타나요.'}
+              : '이 시간에 고객 화면에 자동으로 나타나요.'}
           </p>
         </div>
       )}

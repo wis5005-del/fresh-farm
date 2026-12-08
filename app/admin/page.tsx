@@ -1,206 +1,301 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase'
-import { dateKST, todayKST } from '@/lib/kst'
-import { OrderItem } from '@/types'
+import { dateKST, publishLabel, todayKST } from '@/lib/kst'
+import { shortDate, won } from '@/lib/admin-ui'
+import type { OrderItem } from '@/types'
+import { AdminShell, adminLogout, useAdminToast } from '@/components/admin/AdminShell'
+import { MoreMenu } from '@/components/admin/MoreMenu'
+import { ChevronRightIcon, PlusIcon } from '@/components/Icons'
 
-const ADMIN_PASSWORD = '1234'
+type OrderRow = {
+  id: string
+  order_number: string | null
+  customer_name: string
+  customer_phone: string
+  pickup_time: string | null
+  memo: string | null
+  total_amount: number
+  status: string
+  created_at: string
+  order_items?: OrderItem[]
+}
 
-const statusOptions = [
-  { value: 'pending', label: '대기중' },
-  { value: 'preparing', label: '준비중' },
-  { value: 'ready', label: '픽업가능' },
-  { value: 'completed', label: '완료' },
-  { value: 'cancelled', label: '취소' },
-]
+const STATUS: Record<string, { label: string; tone: string; next?: { to: string; label: string } }> = {
+  pending: { label: '대기중', tone: 'bg-accent-soft text-accent', next: { to: 'preparing', label: '준비 시작' } },
+  preparing: { label: '준비중', tone: 'bg-fill text-text-2', next: { to: 'ready', label: '픽업 준비 완료' } },
+  ready: { label: '픽업가능', tone: 'bg-accent text-white', next: { to: 'completed', label: '픽업 완료' } },
+  completed: { label: '완료', tone: 'bg-fill text-text-3' },
+  cancelled: { label: '취소', tone: 'bg-danger-soft text-danger' },
+}
+const STATUS_ORDER = ['pending', 'preparing', 'ready', 'completed', 'cancelled']
+const ACTIVE = ['pending', 'preparing', 'ready']
 
-export default function AdminPage() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [password, setPassword] = useState('')
-  const [orders, setOrders] = useState<any[]>([])
+type Filter = 'active' | 'completed' | 'cancelled' | 'all'
+const PAGE = 30
+
+export default function AdminHome() {
+  return (
+    <AdminShell title="프레시팜 관리자" right={<HomeMenu />}>
+      <Dashboard />
+    </AdminShell>
+  )
+}
+
+function HomeMenu() {
+  return (
+    <MoreMenu
+      items={[
+        { label: '고객 화면 보기', href: '/' },
+        { label: '로그아웃', onClick: adminLogout, danger: true },
+      ]}
+    />
+  )
+}
+
+function Dashboard() {
+  const showToast = useAdminToast()
+  const [orders, setOrders] = useState<OrderRow[]>([])
   const [loading, setLoading] = useState(true)
-  const [todayStats, setTodayStats] = useState({ count: 0, total: 0 })
+  const [today, setToday] = useState('')
+  const [productStats, setProductStats] = useState<{ total: number; scheduled: number } | null>(null)
+  const [filter, setFilter] = useState<Filter>('active')
+  const [open, setOpen] = useState<string | null>(null)
+  const [limit, setLimit] = useState(PAGE)
 
-  useEffect(() => {
-    const saved = localStorage.getItem('admin_auth')
-    if (saved === 'true') {
-      setIsAuthenticated(true)
-    }
-    loadOrders()
-  }, [])
-
-  async function loadOrders() {
+  const load = useCallback(async () => {
     const supabase = createClient()
-    const { data } = await supabase
-      .from('orders')
-      .select(`*, order_items(*)`)
-      .order('created_at', { ascending: false })
-
-    if (data) {
-      setOrders(data)
-
-      // 오늘 매출 계산
-      const today = todayKST()
-      const todayOrders = data.filter(
-        (order) => dateKST(new Date(order.created_at)) === today
-      )
-      const total = todayOrders.reduce((sum, o) => sum + o.total_amount, 0)
-      setTodayStats({ count: todayOrders.length, total })
+    const t = todayKST()
+    const [o, p] = await Promise.all([
+      supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }),
+      supabase.from('products').select('id, is_active, publish_at').eq('sale_date', t),
+    ])
+    setToday(t)
+    if (o.error) showToast('주문을 불러오지 못했어요', 'error')
+    setOrders((o.data || []) as OrderRow[])
+    if (p.data) {
+      const now = Date.now()
+      setProductStats({
+        total: p.data.length,
+        scheduled: p.data.filter((x) => x.publish_at && new Date(x.publish_at).getTime() > now).length,
+      })
     }
     setLoading(false)
-  }
+  }, [showToast])
 
-  function handleLogin(e: React.FormEvent) {
-    e.preventDefault()
-    if (password === ADMIN_PASSWORD) {
-      localStorage.setItem('admin_auth', 'true')
-      setIsAuthenticated(true)
-    } else {
-      alert('비밀번호가 틀렸습니다.')
+  useEffect(() => {
+    Promise.resolve().then(load)
+  }, [load])
+
+  async function setStatus(id: string, status: string) {
+    const prev = orders
+    setOrders((list) => list.map((o) => (o.id === id ? { ...o, status } : o)))
+    const { error } = await createClient().from('orders').update({ status }).eq('id', id)
+    if (error) {
+      setOrders(prev)
+      showToast('상태를 바꾸지 못했어요', 'error')
+      return
     }
+    showToast(`${STATUS[status]?.label ?? status}(으)로 바꿨어요`)
   }
 
-  function handleLogout() {
-    localStorage.removeItem('admin_auth')
-    setIsAuthenticated(false)
-  }
+  // 오늘 주문 수·매출 (한국 시간 기준, 계산 방식은 기존과 동일)
+  const stats = useMemo(() => {
+    const list = orders.filter((o) => today && dateKST(new Date(o.created_at)) === today)
+    return { count: list.length, total: list.reduce((s, o) => s + o.total_amount, 0) }
+  }, [orders, today])
 
-  async function updateStatus(orderId: string, newStatus: string) {
-    const supabase = createClient()
-    await supabase
-      .from('orders')
-      .update({ status: newStatus })
-      .eq('id', orderId)
-    loadOrders()
-  }
+  const counts = useMemo(
+    () => ({
+      active: orders.filter((o) => ACTIVE.includes(o.status)).length,
+      completed: orders.filter((o) => o.status === 'completed').length,
+      cancelled: orders.filter((o) => o.status === 'cancelled').length,
+      all: orders.length,
+    }),
+    [orders]
+  )
 
-  if (loading) {
-    return (
-      <main className="min-h-screen bg-gray-50 p-6">
-        <p>로딩 중...</p>
-      </main>
-    )
-  }
-
-  if (!isAuthenticated) {
-    return (
-      <main className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
-        <form onSubmit={handleLogin} className="bg-white p-8 rounded-xl border w-full max-w-sm">
-          <h1 className="text-xl font-bold mb-4">관리자 로그인</h1>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="비밀번호"
-            className="w-full border rounded-lg px-3 py-2 mb-4"
-            required
-          />
-          <button
-            type="submit"
-            className="w-full bg-black text-white py-2 rounded-lg"
-          >
-            로그인
-          </button>
-        </form>
-      </main>
-    )
-  }
+  const visible = useMemo(() => {
+    if (filter === 'all') return orders
+    if (filter === 'active') return orders.filter((o) => ACTIVE.includes(o.status))
+    return orders.filter((o) => o.status === filter)
+  }, [orders, filter])
 
   return (
-    <main className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-3xl mx-auto">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-2xl font-bold">주문 관리</h1>
-          <div className="flex gap-4">
-            <a href="/admin/products" className="text-sm text-blue-600 underline">
-              상품 관리
-            </a>
-            <a href="/admin/library" className="text-sm text-blue-600 underline">
-              상품 라이브러리
-            </a>
-            <button onClick={handleLogout} className="text-sm text-red-600 underline">
-              로그아웃
+    <main className="container-narrow pt-5 pb-16">
+      {/* 오늘 */}
+      <section className="card p-5">
+        <p className="text-caption font-semibold text-text-3">오늘 · {today ? shortDate(today) : ''}</p>
+        <div className="mt-3 grid grid-cols-2 gap-4">
+          <div>
+            <p className="text-micro text-text-3">주문</p>
+            <p className="mt-0.5 text-display font-bold num text-text">{loading ? '–' : `${stats.count}건`}</p>
+          </div>
+          <div>
+            <p className="text-micro text-text-3">매출</p>
+            <p className="mt-0.5 text-display font-bold num text-text">{loading ? '–' : won(stats.total)}</p>
+          </div>
+        </div>
+      </section>
+
+      {/* 주요 동작 */}
+      <a href="/admin/library" className="btn btn-primary mt-3">
+        <PlusIcon className="w-5 h-5" strokeWidth={2.25} /> 상품 올리기
+      </a>
+      <a href="/admin/products" className="mt-2 flex items-center h-12 px-4 rounded-xl bg-surface shadow-[inset_0_0_0_1px_var(--line-soft)] text-body font-medium text-text">
+        <span className="flex-1">
+          판매 상품 {productStats ? `${productStats.total}개` : ''}
+          {productStats && productStats.scheduled > 0 && <span className="ml-2 text-caption font-semibold text-amber-700">예약 {productStats.scheduled}</span>}
+        </span>
+        <ChevronRightIcon className="w-5 h-5 text-text-4" />
+      </a>
+
+      {/* 주문 */}
+      <section className="mt-8">
+        <h2 className="text-headline font-bold text-text">주문</h2>
+        <div className="mt-3 flex gap-1.5 overflow-x-auto -mx-5 px-5 pb-1" role="tablist" aria-label="주문 필터">
+          {(
+            [
+              ['active', '진행 중'],
+              ['completed', '완료'],
+              ['cancelled', '취소'],
+              ['all', '전체'],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              role="tab"
+              aria-selected={filter === k}
+              onClick={() => {
+                setFilter(k)
+                setLimit(PAGE)
+              }}
+              className={`shrink-0 h-9 px-4 rounded-full text-caption font-semibold num transition-colors ${
+                filter === k ? 'bg-dark text-white' : 'bg-surface text-text-2 shadow-[inset_0_0_0_1px_var(--line)]'
+              }`}
+            >
+              {label}
+              {k === 'active' && counts.active > 0 ? ` ${counts.active}` : ''}
             </button>
-          </div>
+          ))}
         </div>
 
-        {/* 오늘 매출 */}
-        <div className="bg-white rounded-xl p-5 border mb-6">
-          <h2 className="font-medium mb-2">오늘 매출</h2>
-          <div className="flex gap-8">
-            <div>
-              <p className="text-2xl font-bold">{todayStats.count}건</p>
-              <p className="text-sm text-gray-500">주문 수</p>
-            </div>
-            <div>
-              <p className="text-2xl font-bold">{todayStats.total.toLocaleString()}원</p>
-              <p className="text-sm text-gray-500">총 매출</p>
-            </div>
-          </div>
-        </div>
-
-        {orders.length === 0 ? (
-          <p className="text-gray-500">아직 들어온 주문이 없습니다.</p>
-        ) : (
-          <div className="space-y-4">
-            {orders.map((order) => (
-              <div
-                key={order.id}
-                className="bg-white rounded-xl p-5 shadow-sm border"
-              >
-                <div className="flex justify-between items-start mb-3">
-                  <div>
-                    <p className="font-semibold text-lg">{order.customer_name}</p>
-                    <p className="text-sm text-gray-500">{order.customer_phone}</p>
-                    {order.order_number && (
-                      <p className="text-xs text-gray-400 mt-1">주문번호: {order.order_number}</p>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-lg">{order.total_amount.toLocaleString()}원</p>
-                    <p className="text-xs text-gray-400">
-                      {new Date(order.created_at).toLocaleString('ko-KR')}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="bg-gray-50 rounded-lg p-3 mb-3">
-                  {order.order_items?.map((item: OrderItem) => (
-                    <div key={item.id} className="flex justify-between text-sm py-1">
-                      <span>{item.product_name}</span>
-                      <span>{item.quantity}개 × {item.price.toLocaleString()}원</span>
-                    </div>
-                  ))}
-                </div>
-
-                {order.pickup_time && (
-                  <p className="text-sm text-gray-600">픽업: {order.pickup_time}</p>
-                )}
-
-                {order.memo && (
-                  <p className="text-sm text-gray-500 mt-1">메모: {order.memo}</p>
-                )}
-
-                <div className="mt-4 flex items-center gap-3">
-                  <span className="text-sm text-gray-500">상태:</span>
-                  <select
-                    value={order.status}
-                    onChange={(e) => updateStatus(order.id, e.target.value)}
-                    className="border rounded-lg px-3 py-1.5 text-sm"
-                  >
-                    {statusOptions.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+        {loading ? (
+          <div className="mt-3 space-y-2">
+            {[0, 1].map((i) => (
+              <div key={i} className="skeleton h-28 rounded-2xl" />
             ))}
           </div>
+        ) : visible.length === 0 ? (
+          <p className="mt-10 text-center text-body text-text-3">
+            {filter === 'active' ? '처리할 주문이 없어요' : '주문이 없어요'}
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-2">
+            {visible.slice(0, limit).map((o) => {
+              const st = STATUS[o.status] ?? { label: o.status, tone: 'bg-fill text-text-2' }
+              const items = o.order_items || []
+              const first = items[0]
+              const summary = first
+                ? `${first.product_name} ${first.quantity}개${items.length > 1 ? ` 외 ${items.length - 1}건` : ''}`
+                : '상품 정보 없음'
+              const expanded = open === o.id
+              return (
+                <li key={o.id} className="card overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setOpen(expanded ? null : o.id)}
+                    aria-expanded={expanded}
+                    className="w-full text-left p-4 pb-3"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-headline font-semibold text-text truncate">
+                          {o.customer_name}
+                          <span className={`ml-2 align-middle inline-block h-6 px-2.5 rounded-full text-micro leading-6 font-semibold ${st.tone}`}>{st.label}</span>
+                        </p>
+                        <p className="mt-0.5 text-caption text-text-3 truncate">{summary}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-headline font-bold num text-text">{won(o.total_amount)}</p>
+                        <p className="text-micro text-text-3 num">{publishLabel(o.created_at, today)}</p>
+                      </div>
+                    </div>
+                    {o.pickup_time && <p className="mt-2 text-caption font-medium text-text-2">픽업 {o.pickup_time}</p>}
+                  </button>
+
+                  {expanded && (
+                    <div className="px-4 pb-3 fade-up">
+                      <div className="rounded-xl bg-fill p-3 space-y-1">
+                        {items.map((it) => (
+                          <div key={it.id} className="flex justify-between gap-3 text-caption text-text-2">
+                            <span className="truncate">{it.product_name}</span>
+                            <span className="num shrink-0">
+                              {it.quantity}개 × {won(it.price)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                      <dl className="mt-3 space-y-1.5 text-caption">
+                        <div className="flex gap-3">
+                          <dt className="w-14 text-text-3">연락처</dt>
+                          <dd>
+                            <a href={`tel:${o.customer_phone}`} className="font-medium text-accent num">
+                              {o.customer_phone}
+                            </a>
+                          </dd>
+                        </div>
+                        {o.memo && (
+                          <div className="flex gap-3">
+                            <dt className="w-14 text-text-3">요청</dt>
+                            <dd className="text-text-2">{o.memo}</dd>
+                          </div>
+                        )}
+                        {o.order_number && (
+                          <div className="flex gap-3">
+                            <dt className="w-14 text-text-3">주문번호</dt>
+                            <dd className="text-text-3 num">{o.order_number}</dd>
+                          </div>
+                        )}
+                      </dl>
+                      <label className="mt-3 flex items-center gap-3 text-caption text-text-3">
+                        상태 변경
+                        <select
+                          value={o.status}
+                          onChange={(e) => setStatus(o.id, e.target.value)}
+                          className="flex-1 h-11 px-3 rounded-xl bg-surface border border-line text-body text-text"
+                        >
+                          {STATUS_ORDER.map((s) => (
+                            <option key={s} value={s}>
+                              {STATUS[s].label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  )}
+
+                  {st.next && (
+                    <div className="px-4 pb-4">
+                      <button type="button" onClick={() => setStatus(o.id, st.next!.to)} className="btn btn-secondary w-full !h-11 text-body">
+                        {st.next.label}
+                      </button>
+                    </div>
+                  )}
+                  {!st.next && <div className="h-1" />}
+                </li>
+              )
+            })}
+          </ul>
         )}
-      </div>
+
+        {visible.length > limit && (
+          <button type="button" onClick={() => setLimit((n) => n + PAGE)} className="btn btn-secondary w-full mt-3">
+            더 보기
+          </button>
+        )}
+      </section>
     </main>
   )
 }
