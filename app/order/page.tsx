@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { PageHeader } from '@/components/PageHeader'
 import { ProductImage } from '@/components/ProductImage'
 import { BottomBar } from '@/components/BottomBar'
+import { Toast, useToast } from '@/components/Toast'
 
 function OrderForm() {
   const searchParams = useSearchParams()
@@ -13,6 +14,7 @@ function OrderForm() {
   const router = useRouter()
 
   const [loading, setLoading] = useState(false)
+  const { toast, visible, showToast } = useToast()
   const [product, setProduct] = useState<any>(null)
   const [error, setError] = useState('')
 
@@ -52,7 +54,7 @@ function OrderForm() {
     const memo = formData.get('memo') as string
 
     if (quantity > product.stock) {
-      alert('재고보다 많이 주문할 수 없습니다.')
+      showToast('재고보다 많이 주문할 수 없습니다.', 'error')
       setLoading(false)
       return
     }
@@ -75,7 +77,7 @@ function OrderForm() {
 
     if (orderError || !order) {
       console.error(orderError)
-      alert('주문 저장에 실패했습니다.')
+      showToast('주문 저장에 실패했습니다.', 'error')
       setLoading(false)
       return
     }
@@ -207,6 +209,7 @@ function OrderForm() {
           </button>
         </BottomBar>
       </form>
+      <Toast toast={toast} visible={visible} below />
     </div>
   )
 }

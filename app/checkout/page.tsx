@@ -7,10 +7,12 @@ import { PageHeader } from '@/components/PageHeader'
 import { ProductImage } from '@/components/ProductImage'
 import { BottomBar } from '@/components/BottomBar'
 import { StoreIcon, CardIcon } from '@/components/Icons'
+import { Toast, useToast } from '@/components/Toast'
 
 export default function CheckoutPage() {
   const [cart, setCart] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
+  const { toast, visible, showToast } = useToast()
   const router = useRouter()
 
   useEffect(() => {
@@ -53,7 +55,7 @@ export default function CheckoutPage() {
       .single()
 
     if (error || !order) {
-      alert('주문에 실패했습니다.')
+      showToast('주문에 실패했습니다.', 'error')
       setLoading(false)
       return
     }
@@ -156,6 +158,7 @@ export default function CheckoutPage() {
           </button>
         </BottomBar>
       </form>
+      <Toast toast={toast} visible={visible} below />
     </div>
   )
 }

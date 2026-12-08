@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase'
 import { Product } from '@/types'
 import { Wordmark } from '@/components/Brand'
 import { ProductImage } from '@/components/ProductImage'
+import { Toast, useToast } from '@/components/Toast'
 import { BottomBar } from '@/components/BottomBar'
 import { BagIcon, PlusIcon, CheckIcon, StoreIcon, CardIcon, ReceiptIcon, ChevronRightIcon } from '@/components/Icons'
 
@@ -16,6 +17,7 @@ export default function HomePage() {
   // 화면 표시용: 장바구니에 담긴 수량·합계 (저장 로직은 그대로)
   const [cartItems, setCartItems] = useState<any[]>([])
   const [dateLabel, setDateLabel] = useState('')
+  const { toast, visible, showToast } = useToast()
 
   // 오늘 날짜 표시 (브라우저에서만 계산)
   useEffect(() => {
@@ -73,7 +75,7 @@ export default function HomePage() {
 
     localStorage.setItem('cart', JSON.stringify(cart))
     updateCartCount()
-    alert(`${product.name}을(를) 장바구니에 담았습니다.`)
+    showToast('장바구니에 담았어요')
   }
 
   const cartTotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -249,6 +251,7 @@ export default function HomePage() {
           </a>
         </BottomBar>
       )}
+      <Toast toast={toast} visible={visible} below={cartCount > 0} />
     </div>
   )
 }
