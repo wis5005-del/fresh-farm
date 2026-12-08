@@ -115,6 +115,9 @@ export default function AdminPage() {
             <a href="/admin/products" className="text-sm text-blue-600 underline">
               상품 관리
             </a>
+            <a href="/admin/library" className="text-sm text-blue-600 underline">
+              상품 라이브러리
+            </a>
             <button onClick={handleLogout} className="text-sm text-red-600 underline">
               로그아웃
             </button>

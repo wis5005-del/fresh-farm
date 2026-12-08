@@ -165,6 +165,18 @@ export default function ProductsAdminPage() {
     loadProducts(filterDate)
   }
 
+  async function saveAsTemplate(product: Product) {
+    const supabase = createClient()
+    const { error } = await supabase.from('product_templates').insert({
+      name: product.name,
+      description: product.description,
+      image_url: product.image_url,
+      default_price: product.price,
+      default_stock: product.stock,
+    })
+    alert(error ? '템플릿 저장 실패 (product_templates 테이블을 먼저 만들어 주세요)' : '상품 라이브러리에 저장했습니다.')
+  }
+
   async function deleteProduct(id: string) {
     if (!confirm('정말 삭제할까요?')) return
     const supabase = createClient()
@@ -210,6 +222,9 @@ export default function ProductsAdminPage() {
         <div className="flex justify-between items-center mb-6">
           <h1 className="text-2xl font-bold">상품 관리</h1>
           <div className="flex gap-4">
+            <a href="/admin/library" className="text-sm text-blue-600 underline">
+              상품 라이브러리
+            </a>
             <a href="/admin" className="text-sm text-blue-600 underline">
               주문 관리
             </a>
@@ -347,6 +362,12 @@ export default function ProductsAdminPage() {
                     className="text-xs px-3 py-1 rounded-full bg-blue-100 text-blue-700"
                   >
                     수정
+                  </button>
+                  <button
+                    onClick={() => saveAsTemplate(product)}
+                    className="text-xs px-3 py-1 rounded-full bg-gray-100 text-gray-700"
+                  >
+                    템플릿 저장
                   </button>
                   <button
                     onClick={() => deleteProduct(product.id)}

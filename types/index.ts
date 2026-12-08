@@ -31,3 +31,14 @@ export interface OrderItem {
   quantity: number
   price: number
 }
+export interface ProductTemplate {
+  id: string
+  name: string
+  description: string | null
+  image_url: string | null
+  default_price: number | null
+  default_stock: number | null
+  sort_order: number | null
+  created_at: string
+  updated_at: string
+}
