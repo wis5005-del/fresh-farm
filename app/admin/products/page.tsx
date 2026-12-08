@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { Product } from '@/types'
+import { todayKST, publishLabel, isScheduledFuture } from '@/lib/kst'
+import { PublishControl, PUBLISH_NOW, publishFromISO, publishToISO, publishInvalid, type PublishValue } from '@/components/PublishControl'
 
 const ADMIN_PASSWORD = '1234'
 
@@ -15,6 +17,7 @@ export default function ProductsAdminPage() {
   const [uploading, setUploading] = useState(false)
   const [filterDate, setFilterDate] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [publish, setPublish] = useState<PublishValue>(PUBLISH_NOW)
   const [form, setForm] = useState({
     name: '',
     description: '',
@@ -30,7 +33,7 @@ export default function ProductsAdminPage() {
       setIsAuthenticated(true)
     }
 
-    const today = new Date().toISOString().split('T')[0]
+    const today = todayKST()
     setForm((prev) => ({ ...prev, sale_date: today }))
     setFilterDate(today)
 
@@ -78,12 +81,13 @@ export default function ProductsAdminPage() {
       image_url: product.image_url || '',
       sale_date: product.sale_date || '',
     })
+    setPublish(publishFromISO(product.publish_at))
     setShowForm(true)
   }
 
   function cancelEdit() {
     setEditingId(null)
-    const today = new Date().toISOString().split('T')[0]
+    const today = todayKST()
     setForm({
       name: '',
       description: '',
@@ -92,6 +96,7 @@ export default function ProductsAdminPage() {
       image_url: '',
       sale_date: today,
     })
+    setPublish(PUBLISH_NOW)
     setShowForm(false)
   }
 
@@ -123,9 +128,15 @@ export default function ProductsAdminPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    const publishAt = publishToISO(publish)
+    if (publishAt === undefined) {
+      alert('공개할 날짜와 시간을 입력해 주세요.')
+      return
+    }
     const supabase = createClient()
 
     const productData = {
+      publish_at: publishAt,
       name: form.name,
       description: form.description || null,
       price: Number(form.price),
@@ -328,7 +339,12 @@ export default function ProductsAdminPage() {
                 required
               />
             </div>
-            <button type="submit" className="bg-black text-white px-4 py-2 rounded-lg text-sm">
+            <PublishControl value={publish} onChange={setPublish} saleDate={form.sale_date} />
+            <button
+              type="submit"
+              disabled={publishInvalid(publish)}
+              className="bg-black text-white px-4 py-2 rounded-lg text-sm disabled:opacity-40"
+            >
               {editingId ? '수정하기' : '추가하기'}
             </button>
           </form>
@@ -353,7 +369,14 @@ export default function ProductsAdminPage() {
                     <p className="text-sm text-gray-500">
                       {product.price.toLocaleString()}원 · 재고 {product.stock}개
                     </p>
-                    <p className="text-xs text-gray-400">{product.sale_date}</p>
+                    <p className="text-xs text-gray-400">
+                      {product.sale_date}
+                      {isScheduledFuture(product.publish_at) && product.publish_at && (
+                        <span className="ml-2 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold">
+                          예약 {publishLabel(product.publish_at, product.sale_date)}
+                        </span>
+                      )}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">

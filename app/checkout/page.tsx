@@ -40,6 +40,17 @@ export default function CheckoutPage() {
 
     const supabase = createClient()
 
+    // 아직 공개 전인 상품이 장바구니에 있으면 주문하지 않아요 (DB 시계로 판단)
+    const { data: blocked } = await supabase.rpc('unpublished_product_ids', {
+      p_ids: cart.map((item) => item.id),
+    })
+    if (blocked && blocked.length > 0) {
+      const names = cart.filter((item) => blocked.includes(item.id)).map((item) => item.name)
+      showToast(`아직 공개 전인 상품이 있어요: ${names.join(', ')}`, 'error')
+      setLoading(false)
+      return
+    }
+
     const { data: order, error } = await supabase
       .from('orders')
       .insert({

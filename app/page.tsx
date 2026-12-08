@@ -19,35 +19,55 @@ export default function HomePage() {
   const [dateLabel, setDateLabel] = useState('')
   const { toast, visible, showToast } = useToast()
 
-  // 오늘 날짜 표시 (브라우저에서만 계산)
+  // 오늘 날짜 표시 (브라우저에서만 계산, 한국 시간 기준)
   useEffect(() => {
     setDateLabel(
-      new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' })
+      new Date().toLocaleDateString('ko-KR', {
+        timeZone: 'Asia/Seoul',
+        month: 'long',
+        day: 'numeric',
+        weekday: 'long',
+      })
     )
   }, [])
 
   useEffect(() => {
-    async function load() {
+    let alive = true
+
+    // 날짜(한국 시간 오늘)와 공개 시각 판단은 매 요청마다 DB 시계로 합니다.
+    // 그래서 새로 올린 상품이 바로 보이고, 예약 상품은 시각이 되면 재배포 없이 저절로 나타나요.
+    async function load(initial: boolean) {
       const supabase = createClient()
-      const today = new Date().toISOString().split('T')[0]
-
       const { data, error } = await supabase
-        .from('products')
-        .select('*')
-        .eq('is_active', true)
-        .eq('sale_date', today)
-        .order('sort_order', { ascending: true })
+        .rpc('public_products')
+        .order('sort_order', { ascending: true, nullsFirst: false })
 
+      if (!alive) return
       if (error) {
-        setError(error.message || '상품을 불러오지 못했습니다')
+        if (initial) setError(error.message || '상품을 불러오지 못했습니다')
       } else {
+        setError('')
         setProducts((data as Product[]) || [])
       }
-      setLoading(false)
+      if (initial) setLoading(false)
     }
 
-    load()
+    load(true)
     updateCartCount()
+
+    // 열어 둔 화면도 30초마다, 그리고 다시 볼 때 새로고침 (예약 시각에 맞춰 상품이 나타나도록)
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') load(false)
+    }, 30000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load(false)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      alive = false
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [])
 
   function updateCartCount() {

@@ -7,6 +7,7 @@ export interface Product {
   image_url: string | null
   is_active: boolean
   sale_date: string | null
+  publish_at: string | null
   sort_order: number | null
   created_at: string
 }

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import type { Product, ProductTemplate } from '@/types'
-import { todayKST } from '@/lib/kst'
+import { todayKST, publishLabel, isScheduledFuture } from '@/lib/kst'
+import { PublishControl, PUBLISH_NOW, publishFromISO, publishToISO, publishInvalid, type PublishValue } from '@/components/PublishControl'
 import { ProductImage } from '@/components/ProductImage'
 import { Toast, useToast } from '@/components/Toast'
 import { BackIcon, CheckIcon, CloseIcon, ImageIcon, PlusIcon, SearchIcon } from '@/components/Icons'
@@ -64,6 +65,8 @@ export default function ProductLibraryPage() {
 
   const [picked, setPicked] = useState<Record<string, Pick>>({})
   const [busy, setBusy] = useState(false)
+  const [publish, setPublish] = useState<PublishValue>(PUBLISH_NOW)
+  const [pubEdit, setPubEdit] = useState<{ product: Product; value: PublishValue } | null>(null)
 
   const [draft, setDraft] = useState<TemplateDraft | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -162,7 +165,8 @@ export default function ProductLibraryPage() {
   const pickInvalid = pickedIds.some((id) => Number.isNaN(toInt(picked[id].price)) || Number.isNaN(toInt(picked[id].stock)))
 
   async function registerPicked() {
-    if (pickedIds.length === 0 || pickInvalid || busy) return
+    if (pickedIds.length === 0 || pickInvalid || busy || publishInvalid(publish)) return
+    const publishAt = publishToISO(publish) ?? null
     setBusy(true)
     const byId = new Map(templates.map((t) => [t.id, t]))
     const rows = pickedIds
@@ -176,6 +180,7 @@ export default function ProductLibraryPage() {
         stock: toInt(picked[t.id].stock),
         sale_date: date,
         is_active: true,
+        publish_at: publishAt,
       }))
     const { error } = await createClient().from('products').insert(rows)
     setBusy(false)
@@ -186,7 +191,11 @@ export default function ProductLibraryPage() {
     setPicked({})
     await loadProducts(date)
     setTab('sale')
-    showToast(`${shortDate(date)}에 ${rows.length}개 등록했어요`)
+    showToast(
+      publishAt && isScheduledFuture(publishAt)
+        ? `${rows.length}개를 ${publishLabel(publishAt, date)}에 공개하도록 예약했어요`
+        : `${shortDate(date)}에 ${rows.length}개 등록했어요`
+    )
   }
 
   // ───────── 템플릿 추가·수정 ─────────
@@ -304,6 +313,21 @@ export default function ProductLibraryPage() {
     setProducts((list) => list.map((x) => (x.id === p.id ? { ...x, is_active: !p.is_active } : x)))
   }
 
+  async function savePublishEdit() {
+    if (!pubEdit || busy || publishInvalid(pubEdit.value)) return
+    const at = publishToISO(pubEdit.value) ?? null
+    setBusy(true)
+    const { error } = await createClient().from('products').update({ publish_at: at }).eq('id', pubEdit.product.id)
+    setBusy(false)
+    if (error) {
+      showToast('공개 시간을 바꾸지 못했어요', 'error')
+      return
+    }
+    setProducts((list) => list.map((x) => (x.id === pubEdit.product.id ? { ...x, publish_at: at } : x)))
+    setPubEdit(null)
+    showToast(at && isScheduledFuture(at) ? `${publishLabel(at, date)}에 공개돼요` : '바로 공개로 바꿨어요')
+  }
+
   // ───────── 어제 상품 불러오기 ─────────
   async function openImport() {
     if (importLoading) return
@@ -355,7 +379,8 @@ export default function ProductLibraryPage() {
   const importInvalid = importChosen.some((r) => Number.isNaN(toInt(r.price)) || Number.isNaN(toInt(r.stock)))
 
   async function confirmImport() {
-    if (!importSheet || importChosen.length === 0 || importInvalid || busy) return
+    if (!importSheet || importChosen.length === 0 || importInvalid || busy || publishInvalid(publish)) return
+    const publishAt = publishToISO(publish) ?? null
     setBusy(true)
     const rows = importChosen.map((r) => ({
       name: r.name,
@@ -365,6 +390,7 @@ export default function ProductLibraryPage() {
       stock: toInt(r.stock),
       sale_date: date,
       is_active: true,
+      publish_at: publishAt,
       ...(r.sort_order != null ? { sort_order: r.sort_order } : {}),
     }))
     const { error } = await createClient().from('products').insert(rows)
@@ -376,7 +402,11 @@ export default function ProductLibraryPage() {
     setImportSheet(null)
     await loadProducts(date)
     setTab('sale')
-    showToast(`${rows.length}개를 ${shortDate(date)}에 등록했어요`)
+    showToast(
+      publishAt && isScheduledFuture(publishAt)
+        ? `${rows.length}개를 ${publishLabel(publishAt, date)}에 공개하도록 예약했어요`
+        : `${rows.length}개를 ${shortDate(date)}에 등록했어요`
+    )
   }
 
   // ───────── 화면 ─────────
@@ -521,6 +551,10 @@ export default function ProductLibraryPage() {
               </button>
             </div>
 
+            <div className="card p-4 mt-3">
+              <PublishControl value={publish} onChange={setPublish} saleDate={date} label="등록할 상품의 공개 시간" />
+            </div>
+
             {filtered.length === 0 ? (
               <div className="mt-10 text-center">
                 <p className="text-body text-text-2 font-semibold">
@@ -629,6 +663,19 @@ export default function ProductLibraryPage() {
                           </button>
                           <button
                             type="button"
+                            onClick={() => setPubEdit({ product: p, value: publishFromISO(p.publish_at) })}
+                            className={`h-7 px-2.5 rounded-full text-micro font-semibold ${
+                              isScheduledFuture(p.publish_at)
+                                ? 'bg-amber-100 text-amber-700'
+                                : 'bg-surface shadow-[inset_0_0_0_1px_var(--line)] text-text-2'
+                            }`}
+                          >
+                            {isScheduledFuture(p.publish_at) && p.publish_at
+                              ? `예약 ${publishLabel(p.publish_at, p.sale_date)}`
+                              : '공개 시간'}
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => saveProductAsTemplate(p)}
                             disabled={saved || busy || tableMissing}
                             className="h-7 px-2.5 rounded-full text-micro font-semibold bg-surface shadow-[inset_0_0_0_1px_var(--line)] text-text-2 disabled:text-text-4 disabled:shadow-none disabled:bg-fill"
@@ -660,8 +707,14 @@ export default function ProductLibraryPage() {
             <button type="button" onClick={() => setPicked({})} className="btn btn-secondary !h-14 shrink-0">
               선택 해제
             </button>
-            <button type="button" onClick={registerPicked} disabled={busy || pickInvalid} className="btn btn-primary">
-              {busy ? '등록 중…' : pickInvalid ? '가격·재고를 입력하세요' : `${shortDate(date)}에 ${pickedIds.length}개 등록`}
+            <button type="button" onClick={registerPicked} disabled={busy || pickInvalid || publishInvalid(publish)} className="btn btn-primary">
+              {busy
+                ? '등록 중…'
+                : pickInvalid
+                  ? '가격·재고를 입력하세요'
+                  : publishInvalid(publish)
+                    ? '공개 시간을 입력하세요'
+                    : `${shortDate(date)}에 ${pickedIds.length}개 ${publish.mode === 'scheduled' ? '예약 ' : ''}등록`}
             </button>
           </div>
         </div>
@@ -769,11 +822,20 @@ export default function ProductLibraryPage() {
           subtitle={`→ ${shortDate(date)}에 등록 · 가격·재고를 확인하세요`}
           onClose={() => !busy && setImportSheet(null)}
           footer={
-            <button type="button" className="btn btn-primary" onClick={confirmImport} disabled={busy || importChosen.length === 0 || importInvalid}>
-              {busy ? '등록 중…' : importInvalid ? '가격·재고를 입력하세요' : `${importChosen.length}개 등록`}
+            <button type="button" className="btn btn-primary" onClick={confirmImport} disabled={busy || importChosen.length === 0 || importInvalid || publishInvalid(publish)}>
+              {busy
+                ? '등록 중…'
+                : importInvalid
+                  ? '가격·재고를 입력하세요'
+                  : publishInvalid(publish)
+                    ? '공개 시간을 입력하세요'
+                    : `${importChosen.length}개 ${publish.mode === 'scheduled' ? '예약 ' : ''}등록`}
             </button>
           }
         >
+          <div className="mb-3 card p-4">
+            <PublishControl value={publish} onChange={setPublish} saleDate={date} label="공개 시간" />
+          </div>
           <ul className="space-y-2">
             {importSheet.rows.map((r) => {
               const dup = onSale.has(r.name.trim())
@@ -824,6 +886,25 @@ export default function ProductLibraryPage() {
               )
             })}
           </ul>
+        </Sheet>
+      )}
+
+      {pubEdit && (
+        <Sheet
+          title="공개 시간 변경"
+          subtitle={pubEdit.product.name}
+          onClose={() => !busy && setPubEdit(null)}
+          footer={
+            <button type="button" className="btn btn-primary" onClick={savePublishEdit} disabled={busy || publishInvalid(pubEdit.value)}>
+              {busy ? '저장 중…' : '저장'}
+            </button>
+          }
+        >
+          <PublishControl
+            value={pubEdit.value}
+            onChange={(v) => setPubEdit({ ...pubEdit, value: v })}
+            saleDate={pubEdit.product.sale_date || date}
+          />
         </Sheet>
       )}
 

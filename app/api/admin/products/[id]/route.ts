@@ -11,10 +11,12 @@ import {
   str,
   uploadImage,
 } from '@/lib/admin-api'
+import { parsePublishAt, todayKST } from '@/lib/kst'
 
 /**
  * PATCH /api/admin/products/:id
  * 바꿀 필드만 보내세요: name, description, price, stock, is_active, sale_date, sort_order,
+ * publish_at(ISO | "HH:MM" KST | null 또는 "now" = 바로 공개로 되돌리기),
  * image(base64) 또는 image_url(문자열, null이면 사진 삭제)
  */
 export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/products/[id]'>) {
@@ -43,6 +45,17 @@ export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/prod
     if (saleDate !== undefined) patch.sale_date = saleDate
     const sortOrder = int(fields.sort_order, 'sort_order')
     if (sortOrder !== undefined) patch.sort_order = sortOrder
+    if (fields.publish_at !== undefined) {
+      // "HH:MM"은 판매일 기준이라, 판매일을 같이 바꾸지 않으면 현재 판매일을 조회합니다
+      let base = saleDate
+      if (!base) {
+        const { data: cur, error: curErr } = await supabase.from('products').select('sale_date').eq('id', id).maybeSingle()
+        if (curErr) return fail(500, curErr.message)
+        if (!cur) return fail(404, 'product not found')
+        base = (cur.sale_date as string | null) ?? undefined
+      }
+      patch.publish_at = parsePublishAt(fields.publish_at, base ?? todayKST())
+    }
     if (fields.image_url !== undefined) patch.image_url = str(fields.image_url) ?? null
     const b64 = str(fields.image ?? fields.image_base64)
     if (file || b64) patch.image_url = await uploadImage(supabase, { file, base64: b64, mime: str(fields.image_type) }, 'products')

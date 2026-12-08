@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
+import { dateKST, todayKST } from '@/lib/kst'
 import { OrderItem } from '@/types'
 
 const ADMIN_PASSWORD = '1234'
@@ -40,9 +41,9 @@ export default function AdminPage() {
       setOrders(data)
 
       // 오늘 매출 계산
-      const today = new Date().toISOString().split('T')[0]
-      const todayOrders = data.filter((order) =>
-        order.created_at.startsWith(today)
+      const today = todayKST()
+      const todayOrders = data.filter(
+        (order) => dateKST(new Date(order.created_at)) === today
       )
       const total = todayOrders.reduce((sum, o) => sum + o.total_amount, 0)
       setTodayStats({ count: todayOrders.length, total })

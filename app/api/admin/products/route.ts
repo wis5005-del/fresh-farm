@@ -12,7 +12,7 @@ import {
   uploadImage,
   writeMode,
 } from '@/lib/admin-api'
-import { isISODate, todayKST } from '@/lib/kst'
+import { isISODate, parsePublishAt, todayKST } from '@/lib/kst'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 /**
@@ -84,14 +84,17 @@ async function createOne(
     imageUrl = await uploadImage(supabase, { file, base64: b64, mime: str(fields.image_type) }, 'products')
   }
 
+  const saleDate = date(fields.sale_date) ?? todayKST()
   const row: Record<string, unknown> = {
     name,
     description,
     price,
     stock,
     image_url: imageUrl,
-    sale_date: date(fields.sale_date) ?? todayKST(),
+    sale_date: saleDate,
     is_active: bool(fields.is_active) ?? true,
+    // 생략/null/"now" = 즉시 공개, "HH:MM" = sale_date의 그 시각(KST), ISO = 그 시각
+    publish_at: parsePublishAt(fields.publish_at, saleDate),
   }
   const sortOrder = int(fields.sort_order, 'sort_order')
   if (sortOrder !== undefined) row.sort_order = sortOrder
@@ -114,7 +117,7 @@ async function createOne(
 
 /**
  * POST /api/admin/products
- * 단건: { name, price, stock, sale_date?, description?, image?(base64), image_url?, template_id?, save_as_template? }
+ * 단건: { name, price, stock, sale_date?, publish_at?(ISO | "HH:MM" KST | null=바로 공개), description?, image?(base64), image_url?, template_id?, save_as_template? }
  * 여러 건: { items: [ ...위와 같은 객체 ] }  (각 항목은 따로 처리되어 결과가 항목별로 돌아옵니다)
  * multipart/form-data도 됩니다(파일 필드 이름: image).
  */

@@ -30,9 +30,14 @@ function OrderForm() {
       .select('*')
       .eq('id', productId)
       .single()
-      .then(({ data, error }) => {
+      .then(async ({ data, error }) => {
         if (error || !data) {
           setError('상품을 찾을 수 없습니다.')
+          return
+        }
+        const { data: blocked } = await supabase.rpc('unpublished_product_ids', { p_ids: [data.id] })
+        if (blocked && blocked.length > 0) {
+          setError('아직 공개되지 않은 상품입니다.')
         } else {
           setProduct(data)
         }
@@ -60,6 +65,14 @@ function OrderForm() {
     }
 
     const supabase = createClient()
+
+    // 아직 공개 전인 상품은 주문할 수 없어요 (DB 시계로 판단)
+    const { data: blocked } = await supabase.rpc('unpublished_product_ids', { p_ids: [product.id] })
+    if (blocked && blocked.length > 0) {
+      showToast('아직 공개되지 않은 상품이에요.', 'error')
+      setLoading(false)
+      return
+    }
 
     const { data: order, error: orderError } = await supabase
       .from('orders')
