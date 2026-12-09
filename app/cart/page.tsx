@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { PageHeader } from '@/components/PageHeader'
@@ -7,13 +8,23 @@ import { ProductImage } from '@/components/ProductImage'
 import { BottomBar } from '@/components/BottomBar'
 import { MinusIcon, PlusIcon, CloseIcon, BagIcon, StoreIcon, CardIcon } from '@/components/Icons'
 
+type CartItem = { id: string; name: string; price: number; image_url: string | null; stock: number; quantity: number }
+
+function readCart(): CartItem[] {
+  try {
+    return JSON.parse(localStorage.getItem('cart') || '[]')
+  } catch {
+    return []
+  }
+}
+
 export default function CartPage() {
-  const [cart, setCart] = useState<any[]>([])
+  const [cart, setCart] = useState<CartItem[]>([])
   const router = useRouter()
 
+  // 장바구니는 브라우저 저장소에서 읽어요 (화면을 그린 뒤 한 번)
   useEffect(() => {
-    const saved = JSON.parse(localStorage.getItem('cart') || '[]')
-    setCart(saved)
+    Promise.resolve().then(() => setCart(readCart()))
   }, [])
 
   function updateQuantity(id: string, quantity: number) {
@@ -49,9 +60,9 @@ export default function CartPage() {
             </div>
             <p className="mt-4 text-headline font-semibold">장바구니가 비어 있습니다</p>
             <p className="mt-1 text-body text-text-3">오늘의 상품을 담아 보세요</p>
-            <a href="/" className="btn btn-secondary mt-6">
+            <Link href="/" className="btn btn-secondary mt-6">
               상품 보러 가기
-            </a>
+            </Link>
           </div>
         ) : (
           <>

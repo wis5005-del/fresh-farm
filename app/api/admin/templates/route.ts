@@ -9,6 +9,7 @@ import {
   str,
   taxType,
   uploadImage,
+  readDetails,
 } from '@/lib/admin-api'
 import { normalizeList } from '@/lib/kakao/server'
 
@@ -72,6 +73,7 @@ export async function POST(request: Request) {
           : (int(fields.cost_price, 'cost_price') ?? null),
       tax_type: taxType(fields.tax_type) ?? (base?.tax_type as 'taxable' | 'exempt' | undefined) ?? 'taxable',
       aliases: normalizeList(fields.aliases === undefined ? (base?.aliases ?? []) : fields.aliases),
+      ...readDetails(fields, base),
     }
     const { data, error } = await supabase.from('product_templates').insert(row).select('*').single()
     if (error) return fail(500, error.message)

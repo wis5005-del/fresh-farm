@@ -164,6 +164,10 @@ function Dashboard() {
         </span>
         <ChevronRightIcon className="w-5 h-5 text-text-4" />
       </a>
+      <a href="/admin/reviews" className="mt-2 flex items-center h-12 px-4 rounded-xl bg-surface shadow-[inset_0_0_0_1px_var(--line-soft)] text-body font-medium text-text">
+        <span className="flex-1">고객 후기 <span className="text-caption font-normal text-text-3">올리기·숨기기</span></span>
+        <ChevronRightIcon className="w-5 h-5 text-text-4" />
+      </a>
 
       {/* 주문 */}
       <section className="mt-8">

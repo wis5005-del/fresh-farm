@@ -176,7 +176,7 @@ function sniff(bytes: Uint8Array): string | undefined {
 export async function uploadImage(
   supabase: SupabaseClient,
   input: { base64?: string; file?: File | null; mime?: string },
-  folder: 'products' | 'templates'
+  folder: 'products' | 'templates' | 'reviews'
 ): Promise<string> {
   let bytes: Uint8Array
   let mime = input.mime
@@ -206,6 +206,63 @@ export async function uploadImage(
   })
   if (error) throw new Error(`image upload failed: ${error.message}`)
   return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+}
+
+// ───────── 상품 상세 정보 (보관·원산지·중량·구성·소비기한) ─────────
+export const DETAIL_KEYS = [
+  'storage_type',
+  'storage_note',
+  'origin',
+  'origin_note',
+  'weight',
+  'composition',
+  'shelf_life_days',
+  'expiry_note',
+] as const
+const STORAGE: Record<string, 'cold' | 'frozen' | 'room'> = {
+  cold: 'cold',
+  frozen: 'frozen',
+  room: 'room',
+  냉장: 'cold',
+  냉동: 'frozen',
+  실온: 'room',
+}
+
+function detailValue(key: (typeof DETAIL_KEYS)[number], v: unknown): unknown {
+  if (key === 'storage_type') {
+    const s = str(v)
+    if (!s) return null
+    const t = STORAGE[s.toLowerCase()]
+    if (!t) throw new Error("storage_type must be 'cold' | 'frozen' | 'room' (냉장|냉동|실온)")
+    return t
+  }
+  if (key === 'shelf_life_days') {
+    const n = int(v, 'shelf_life_days')
+    if (n !== undefined && n > 3650) throw new Error('shelf_life_days must be 0~3650')
+    return n ?? null
+  }
+  const s = str(v)
+  return s ? s.slice(0, 60) : null
+}
+
+/**
+ * 상세 정보 필드를 읽습니다.
+ * base가 있으면(템플릿·원본 상품) 보내지 않은 항목은 base 값을 이어받고, partial이면 보낸 항목만 돌려줍니다.
+ */
+export function readDetails(
+  fields: Record<string, unknown>,
+  base: Record<string, unknown> | null = null,
+  partial = false
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const k of DETAIL_KEYS) {
+    if (fields[k] === undefined) {
+      if (!partial) out[k] = base?.[k] ?? null
+    } else {
+      out[k] = detailValue(k, fields[k])
+    }
+  }
+  return out
 }
 
 export function errorMessage(e: unknown): string {

@@ -11,6 +11,7 @@ import {
   str,
   taxType,
   uploadImage,
+  readDetails,
 } from '@/lib/admin-api'
 import { parsePublishAt, todayKST } from '@/lib/kst'
 import { normalizeList } from '@/lib/kakao/server'
@@ -46,6 +47,9 @@ export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/prod
     if (tax !== undefined) patch.tax_type = tax
     const active = bool(fields.is_active)
     if (active !== undefined) patch.is_active = active
+    const todayOnly = bool(fields.today_only)
+    if (todayOnly !== undefined) patch.today_only = todayOnly
+    Object.assign(patch, readDetails(fields, null, true))
     const saleDate = date(fields.sale_date)
     if (saleDate !== undefined) patch.sale_date = saleDate
     const sortOrder = int(fields.sort_order, 'sort_order')

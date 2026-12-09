@@ -9,6 +9,7 @@ import { AdminShell, useAdminToast } from '@/components/admin/AdminShell'
 import { Sheet } from '@/components/admin/Sheet'
 import { CostTaxFields } from '@/components/admin/CostFields'
 import { AliasField } from '@/components/admin/AliasField'
+import { DetailFields, copyDetails, detailsFrom, detailsPayload, emptyDetails, type DetailDraft } from '@/components/admin/DetailFields'
 import { ProductImage } from '@/components/ProductImage'
 import { CalendarIcon, CheckIcon, ChevronRightIcon, ClockOutlineIcon, ImageIcon, PlusIcon, SearchIcon } from '@/components/Icons'
 import {
@@ -30,6 +31,7 @@ type TemplateDraft = {
   tax_type: TaxType
   image_url: string
   aliases: string[]
+  details: DetailDraft
 }
 type ImportRow = {
   key: string
@@ -43,6 +45,7 @@ type ImportRow = {
   tax: TaxType
   sort_order: number | null
   aliases: string[]
+  details: ReturnType<typeof copyDetails>
 }
 
 export default function LibraryPage() {
@@ -187,6 +190,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
         name: t.name,
         description: t.description,
         image_url: t.image_url,
+        ...copyDetails(t),
         price: toInt(picked[t.id].price),
         stock: toInt(picked[t.id].stock),
         cost_price: picked[t.id].cost === '' ? null : toInt(picked[t.id].cost),
@@ -209,7 +213,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
 
   // ───────── 라이브러리 상품 추가·수정 ─────────
   const openNewTemplate = () =>
-    setDraft({ name: '', description: '', default_price: '', default_stock: '', cost_price: '', tax_type: 'taxable', image_url: '', aliases: [] })
+    setDraft({ name: '', description: '', default_price: '', default_stock: '', cost_price: '', tax_type: 'taxable', image_url: '', aliases: [], details: emptyDetails() })
   const openEditTemplate = (t: ProductTemplate) =>
     setDraft({
       id: t.id,
@@ -221,6 +225,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       tax_type: t.tax_type === 'exempt' ? 'exempt' : 'taxable',
       image_url: t.image_url || '',
       aliases: t.aliases ?? [],
+      details: detailsFrom(t),
     })
 
   async function uploadPhoto(e: React.ChangeEvent<HTMLInputElement>) {
@@ -256,6 +261,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       cost_price: draft.cost_price === '' ? null : Number(draft.cost_price),
       tax_type: draft.tax_type,
       aliases: draft.aliases,
+      ...detailsPayload(draft.details),
     }
     const res = draft.id
       ? await adminApi(`/api/admin/templates/${draft.id}`, { method: 'PATCH', body: row })
@@ -318,6 +324,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
         tax: p.tax_type === 'exempt' ? 'exempt' : 'taxable',
         sort_order: p.sort_order ?? null,
         aliases: p.aliases ?? [],
+        details: copyDetails(p),
       })),
     })
   }
@@ -345,6 +352,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       is_active: true,
       publish_at: publishAt,
       ...(r.sort_order != null ? { sort_order: r.sort_order } : {}),
+      ...r.details,
     }))
     const res = await adminApi('/api/admin/products', { method: 'POST', body: { items: rows, atomic: true } })
     setBusy(false)
@@ -588,6 +596,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
               onTax={(v) => setDraft({ ...draft, tax_type: v })}
               costLabel="기본 매입가(원)"
             />
+            <DetailFields key={draft.id || 'new'} idPrefix="t" value={draft.details} onChange={(v) => setDraft({ ...draft, details: v })} />
             <div>
               <label className="field-label" htmlFor="t-desc">
                 설명 <span className="font-normal text-text-4">선택</span>

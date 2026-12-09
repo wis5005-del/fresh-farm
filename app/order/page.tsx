@@ -1,7 +1,9 @@
 'use client'
 
+import Link from 'next/link'
 import { useState, useEffect, Suspense } from 'react'
 import { createClient } from '@/lib/supabase'
+import type { Product } from '@/types'
 import { placeOrder } from '@/lib/orders'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { PageHeader } from '@/components/PageHeader'
@@ -16,14 +18,12 @@ function OrderForm() {
 
   const [loading, setLoading] = useState(false)
   const { toast, visible, showToast } = useToast()
-  const [product, setProduct] = useState<any>(null)
-  const [error, setError] = useState('')
+  const [product, setProduct] = useState<Product | null>(null)
+  const [loadError, setError] = useState('')
+  const error = productId ? loadError : '상품 정보가 없습니다.'
 
   useEffect(() => {
-    if (!productId) {
-      setError('상품 정보가 없습니다.')
-      return
-    }
+    if (!productId) return
 
     const supabase = createClient()
     // 공개된 상품만 돌려주는 DB 함수 (매입가 같은 내부 정보는 빠져 있어요)
@@ -82,9 +82,9 @@ function OrderForm() {
         <div className="container-narrow pt-6">
           <div className="card py-12 px-6 text-center">
             <p className="text-headline font-semibold">{error}</p>
-            <a href="/" className="btn btn-secondary mt-5">
+            <Link href="/" className="btn btn-secondary mt-5">
               상품 목록으로
-            </a>
+            </Link>
           </div>
         </div>
       </div>
@@ -175,9 +175,9 @@ function OrderForm() {
           </div>
         </section>
 
-        <a href="/" className="block py-2 text-center text-caption text-text-3 hover:text-text-2 transition-colors">
+        <Link href="/" className="block py-2 text-center text-caption text-text-3 hover:text-text-2 transition-colors">
           상품 목록으로 돌아가기
-        </a>
+        </Link>
 
         <BottomBar>
           <button type="submit" disabled={loading} className="btn btn-primary">

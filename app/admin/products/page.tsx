@@ -9,6 +9,7 @@ import { AdminShell, useAdminToast } from '@/components/admin/AdminShell'
 import { Sheet } from '@/components/admin/Sheet'
 import { CostTaxFields } from '@/components/admin/CostFields'
 import { AliasField } from '@/components/admin/AliasField'
+import { DetailFields, detailsFrom, detailsPayload, emptyDetails, type DetailDraft } from '@/components/admin/DetailFields'
 import { ProductImage } from '@/components/ProductImage'
 import { BackIcon, CalendarIcon, ChevronRightIcon, ImageIcon, PlusIcon } from '@/components/Icons'
 import {
@@ -38,6 +39,8 @@ type Draft = {
   publish: PublishValue
   saveTemplate: boolean
   aliases: string[]
+  today_only: boolean
+  details: DetailDraft
 }
 
 export default function ProductsPage() {
@@ -120,6 +123,8 @@ function Products() {
       publish: PUBLISH_NOW,
       saveTemplate: false,
       aliases: [],
+      today_only: false,
+      details: emptyDetails(),
     })
   }
 
@@ -142,6 +147,8 @@ function Products() {
       publish: publishFromISO(p.publish_at),
       saveTemplate: false,
       aliases: p.aliases ?? [],
+      today_only: !!p.today_only,
+      details: detailsFrom(p),
     })
   }
 
@@ -187,6 +194,8 @@ function Products() {
       is_active: draft.is_active,
       publish_at: publishAt,
       aliases: draft.aliases,
+      today_only: draft.today_only,
+      ...detailsPayload(draft.details),
     }
     const changed = draft.id !== undefined && (draft.cost !== draft.origCost || draft.tax !== draft.origTax)
     // 이미 받은 주문에도 반영: 매입가를 처음 넣는 경우엔 비어 있던 항목만 채우고, 아니면 덮어씁니다
@@ -219,6 +228,7 @@ function Products() {
           cost_price: row.cost_price,
           tax_type: row.tax_type,
           aliases: row.aliases,
+          ...detailsPayload(draft.details),
         },
       })
       note = !t.ok ? `${note} (라이브러리 저장은 실패했어요)` : `${note} · 라이브러리에도 저장했어요`
@@ -253,6 +263,7 @@ function Products() {
         cost_price: draft.cost === '' ? null : Number(draft.cost),
         tax_type: draft.tax,
         aliases: draft.aliases,
+        ...detailsPayload(draft.details),
       },
     })
     setBusy(false)
@@ -480,6 +491,15 @@ function Products() {
               </label>
               <input id="p-date" type="date" className="field num" value={draft.sale_date} onChange={(e) => e.target.value && setDraft({ ...draft, sale_date: e.target.value })} required />
             </div>
+
+            <DetailFields key={draft.id || 'new'} idPrefix="p" value={draft.details} onChange={(v) => setDraft({ ...draft, details: v })} />
+
+            <label className="flex items-center justify-between h-12 px-1 text-body font-medium text-text">
+              <span>
+                &lsquo;오늘만&rsquo; 배지 <span className="font-normal text-text-4">손님 화면 카드에 표시</span>
+              </span>
+              <input type="checkbox" className="w-6 h-6 accent-[#1F5C3F]" checked={draft.today_only} onChange={(e) => setDraft({ ...draft, today_only: e.target.checked })} />
+            </label>
 
             <label className="flex items-center justify-between h-12 px-1 text-body font-medium text-text">
               고객 화면에 보이기

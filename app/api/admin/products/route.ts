@@ -12,6 +12,7 @@ import {
   taxType,
   uploadImage,
   writeMode,
+  readDetails,
 } from '@/lib/admin-api'
 import { isISODate, parsePublishAt, todayKST } from '@/lib/kst'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -129,12 +130,24 @@ async function prepareOne(supabase: SupabaseClient, fields: Record<string, unkno
     is_active: bool(fields.is_active) ?? true,
     // 생략/null/"now" = 즉시 공개, "HH:MM" = sale_date의 그 시각(KST), ISO = 그 시각
     publish_at: parsePublishAt(fields.publish_at, saleDate),
+    today_only: bool(fields.today_only) ?? false,
+    ...readDetails(fields, template),
   }
   const sortOrder = int(fields.sort_order, 'sort_order')
   if (sortOrder !== undefined) row.sort_order = sortOrder
 
   const tpl = bool(fields.save_as_template)
-    ? { name, description, image_url: imageUrl, default_price: price, default_stock: stock, cost_price: costPrice, tax_type: tax, aliases }
+    ? {
+        name,
+        description,
+        image_url: imageUrl,
+        default_price: price,
+        default_stock: stock,
+        cost_price: costPrice,
+        tax_type: tax,
+        aliases,
+        ...readDetails(fields, template),
+      }
     : null
   return { row, tpl }
 }

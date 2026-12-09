@@ -53,7 +53,7 @@ async function shrink(file: File): Promise<Blob> {
   }
 }
 
-export async function uploadAdminImage(file: File, folder: 'products' | 'templates'): Promise<string | null> {
+export async function uploadAdminImage(file: File, folder: 'products' | 'templates' | 'reviews'): Promise<string | null> {
   const blob = await shrink(file)
   const form = new FormData()
   form.append('file', blob instanceof File ? blob : new File([blob], 'photo.jpg', { type: blob.type || 'image/jpeg' }))

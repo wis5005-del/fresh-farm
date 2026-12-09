@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useState, Suspense } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useSearchParams } from 'next/navigation'
@@ -11,9 +12,9 @@ function Header() {
   return (
     <header className="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-line-soft">
       <div className="container-narrow h-14 flex items-center">
-        <a href="/" aria-label="프레시팜 홈">
+        <Link href="/" aria-label="프레시팜 홈">
           <Wordmark />
-        </a>
+        </Link>
       </div>
     </header>
   )
@@ -36,22 +37,32 @@ function Done({ orderNumber }: { orderNumber?: string | null }) {
   )
 }
 
+type Receipt = {
+  id: string
+  order_number: string | null
+  customer_name: string
+  customer_phone: string
+  pickup_time: string | null
+  memo: string | null
+  status: string
+  total_amount: number
+  created_at: string
+  order_items: { id: string; product_name: string; quantity: number; price: number }[]
+}
+
 function OrderCompleteContent() {
   const searchParams = useSearchParams()
   const orderId = searchParams.get('orderId')
-  const [order, setOrder] = useState<any>(null)
-  const [loading, setLoading] = useState(true)
+  const [order, setOrder] = useState<Receipt | null>(null)
+  const [loading, setLoading] = useState(!!orderId)
 
   useEffect(() => {
-    if (!orderId) {
-      setLoading(false)
-      return
-    }
+    if (!orderId) return
 
     const supabase = createClient()
     // 주문 영수증: 연락처는 가려서 돌려주는 DB 함수
     supabase.rpc('order_receipt', { p_order_id: orderId }).then(({ data }) => {
-      setOrder(data ?? null)
+      setOrder((data as Receipt | null) ?? null)
       setLoading(false)
     })
   }, [orderId])
@@ -77,9 +88,9 @@ function OrderCompleteContent() {
           <Done />
         </main>
         <BottomBar>
-          <a href="/" className="btn btn-primary">
+          <Link href="/" className="btn btn-primary">
             상품 목록으로
-          </a>
+          </Link>
         </BottomBar>
       </div>
     )
@@ -94,7 +105,7 @@ function OrderCompleteContent() {
         <section className="card">
           <h2 className="px-5 pt-5 text-headline font-semibold">주문 내역</h2>
           <ul className="px-5 py-3 space-y-2.5">
-            {order.order_items?.map((item: any) => (
+            {order.order_items?.map((item) => (
               <li key={item.id} className="flex justify-between gap-3 text-body">
                 <span className="text-text-2 min-w-0 truncate">{item.product_name}</span>
                 <span className="shrink-0 text-text-3 num">
@@ -150,9 +161,9 @@ function OrderCompleteContent() {
       </main>
 
       <BottomBar>
-        <a href="/" className="btn btn-primary">
+        <Link href="/" className="btn btn-primary">
           상품 목록으로
-        </a>
+        </Link>
       </BottomBar>
     </div>
   )

@@ -166,3 +166,37 @@ export function ClockOutlineIcon(p: IconProps) {
     </Svg>
   );
 }
+
+export function SnowIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" />
+    </Svg>
+  );
+}
+
+export function ThermoIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0z" />
+      <path d="M12 9v6" />
+    </Svg>
+  );
+}
+
+export function ChatIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5h-7L8 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V8A1.5 1.5 0 0 1 5 6.5z" />
+    </Svg>
+  );
+}
+
+export function InfoIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5M12 8v.01" />
+    </Svg>
+  );
+}

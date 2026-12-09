@@ -10,19 +10,26 @@ import { BottomBar } from '@/components/BottomBar'
 import { StoreIcon, CardIcon } from '@/components/Icons'
 import { Toast, useToast } from '@/components/Toast'
 
+type CartItem = { id: string; name: string; price: number; image_url: string | null; stock: number; quantity: number }
+
 export default function CheckoutPage() {
-  const [cart, setCart] = useState<any[]>([])
+  const [cart, setCart] = useState<CartItem[]>([])
   const [loading, setLoading] = useState(false)
   const { toast, visible, showToast } = useToast()
   const router = useRouter()
 
   useEffect(() => {
-    const saved = JSON.parse(localStorage.getItem('cart') || '[]')
+    let saved: CartItem[] = []
+    try {
+      saved = JSON.parse(localStorage.getItem('cart') || '[]')
+    } catch {
+      saved = []
+    }
     if (saved.length === 0) {
       router.push('/cart')
       return
     }
-    setCart(saved)
+    Promise.resolve().then(() => setCart(saved))
   }, [router])
 
   const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0)

@@ -9,6 +9,7 @@ import {
   str,
   taxType,
   uploadImage,
+  readDetails,
 } from '@/lib/admin-api'
 import { normalizeList } from '@/lib/kakao/server'
 
@@ -35,6 +36,7 @@ export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/temp
     if (tax !== undefined) patch.tax_type = tax
     if (fields.aliases !== undefined) patch.aliases = normalizeList(fields.aliases)
     if (fields.image_url !== undefined) patch.image_url = str(fields.image_url) ?? null
+    Object.assign(patch, readDetails(fields, null, true))
     const b64 = str(fields.image ?? fields.image_base64)
     if (file || b64) patch.image_url = await uploadImage(supabase, { file, base64: b64, mime: str(fields.image_type) }, 'templates')
     if (Object.keys(patch).length === 0) return fail(400, 'nothing to update')
