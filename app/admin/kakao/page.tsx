@@ -805,10 +805,8 @@ function SettingsTab({ data, onSaved }: { data: Overview; onSaved: () => void })
       </div>
 
       <div className="card p-5 space-y-4">
-        <AliasField id="set-rooms" value={rooms} onChange={setRooms} label="받을 방 이름" />
-        <p className="-mt-2 text-micro text-text-3 leading-4">비워 두면 폰에 들어온 모든 단체·오픈채팅방 메시지를 받아요. 방 이름을 바꾸면 여기도 바꿔 주세요.</p>
-        <AliasField id="set-managers" value={managers} onChange={setManagers} label="매니저 닉네임" />
-        <p className="-mt-2 text-micro text-text-3 leading-4">이 닉네임이 쓴 글(공지, 안내)은 주문으로 보지 않아요.</p>
+        <AliasField id="set-rooms" value={rooms} onChange={setRooms} label="받을 방 이름" placeholder="예) 프레시팜 공동구매" hint="비워 두면 폰에 들어온 모든 단체·오픈채팅방 메시지를 받아요. 방 이름을 바꾸면 여기도 바꿔 주세요." />
+        <AliasField id="set-managers" value={managers} onChange={setManagers} label="매니저 닉네임" placeholder="예) 프레시팜 사장님" hint="이 닉네임이 쓴 글(공지, 안내)은 주문으로 보지 않아요." />
         <button type="button" onClick={save} disabled={!dirty || busy} className="btn btn-primary">
           {busy ? '저장 중…' : '저장'}
         </button>

@@ -9,11 +9,15 @@ export function AliasField({
   value,
   onChange,
   label = '카톡 별칭',
+  placeholder = '예) 당근, 햇당근',
+  hint = '카톡방에서 손님이 이 상품을 부르는 이름이에요. 쉼표로 여러 개 넣을 수 있어요.',
 }: {
   id: string
   value: string[]
   onChange: (v: string[]) => void
   label?: string
+  placeholder?: string
+  hint?: string | null
 }) {
   const [text, setText] = useState('')
   const commit = (raw: string) => {
@@ -57,11 +61,11 @@ export function AliasField({
             } else if (e.key === 'Backspace' && !text && value.length) onChange(value.slice(0, -1))
           }}
           onBlur={() => commit(text)}
-          placeholder={value.length ? '' : '예) 당근, 햇당근'}
+          placeholder={value.length ? '' : placeholder}
           className="flex-1 min-w-[6rem] h-8 bg-transparent outline-none text-body text-text placeholder:text-text-4"
         />
       </div>
-      <p className="mt-1.5 text-micro text-text-3 leading-4">카톡방에서 손님이 이 상품을 부르는 이름이에요. 쉼표로 여러 개 넣을 수 있어요.</p>
+      {hint && <p className="mt-1.5 text-micro text-text-3 leading-4">{hint}</p>}
     </div>
   )
 }
