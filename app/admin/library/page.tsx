@@ -8,6 +8,7 @@ import { digits, isMissingTable, shortDate, toInt, won } from '@/lib/admin-ui'
 import { AdminShell, useAdminToast } from '@/components/admin/AdminShell'
 import { Sheet } from '@/components/admin/Sheet'
 import { CostTaxFields } from '@/components/admin/CostFields'
+import { AliasField } from '@/components/admin/AliasField'
 import { ProductImage } from '@/components/ProductImage'
 import { CalendarIcon, CheckIcon, ChevronRightIcon, ClockOutlineIcon, ImageIcon, PlusIcon, SearchIcon } from '@/components/Icons'
 import {
@@ -28,6 +29,7 @@ type TemplateDraft = {
   cost_price: string
   tax_type: TaxType
   image_url: string
+  aliases: string[]
 }
 type ImportRow = {
   key: string
@@ -40,6 +42,7 @@ type ImportRow = {
   cost: string
   tax: TaxType
   sort_order: number | null
+  aliases: string[]
 }
 
 export default function LibraryPage() {
@@ -188,6 +191,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
         stock: toInt(picked[t.id].stock),
         cost_price: picked[t.id].cost === '' ? null : toInt(picked[t.id].cost),
         tax_type: picked[t.id].tax,
+        aliases: t.aliases ?? [],
         sale_date: date,
         is_active: true,
         publish_at: publishAt,
@@ -205,7 +209,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
 
   // ───────── 라이브러리 상품 추가·수정 ─────────
   const openNewTemplate = () =>
-    setDraft({ name: '', description: '', default_price: '', default_stock: '', cost_price: '', tax_type: 'taxable', image_url: '' })
+    setDraft({ name: '', description: '', default_price: '', default_stock: '', cost_price: '', tax_type: 'taxable', image_url: '', aliases: [] })
   const openEditTemplate = (t: ProductTemplate) =>
     setDraft({
       id: t.id,
@@ -216,6 +220,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       cost_price: t.cost_price != null ? String(t.cost_price) : '',
       tax_type: t.tax_type === 'exempt' ? 'exempt' : 'taxable',
       image_url: t.image_url || '',
+      aliases: t.aliases ?? [],
     })
 
   async function uploadPhoto(e: React.ChangeEvent<HTMLInputElement>) {
@@ -250,6 +255,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       default_stock: draft.default_stock === '' ? null : Number(draft.default_stock),
       cost_price: draft.cost_price === '' ? null : Number(draft.cost_price),
       tax_type: draft.tax_type,
+      aliases: draft.aliases,
     }
     const res = draft.id
       ? await adminApi(`/api/admin/templates/${draft.id}`, { method: 'PATCH', body: row })
@@ -311,6 +317,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
         cost: p.cost_price != null ? String(p.cost_price) : '',
         tax: p.tax_type === 'exempt' ? 'exempt' : 'taxable',
         sort_order: p.sort_order ?? null,
+        aliases: p.aliases ?? [],
       })),
     })
   }
@@ -333,6 +340,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       stock: toInt(r.stock),
       cost_price: r.cost === '' ? null : toInt(r.cost),
       tax_type: r.tax,
+      aliases: r.aliases,
       sale_date: date,
       is_active: true,
       publish_at: publishAt,
@@ -557,6 +565,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
               </label>
               <input id="t-name" className="field" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="예) 제주 감귤 3kg" required />
             </div>
+            <AliasField id="t-alias" value={draft.aliases} onChange={(v) => setDraft({ ...draft, aliases: v })} />
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="field-label" htmlFor="t-price">

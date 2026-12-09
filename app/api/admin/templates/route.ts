@@ -10,6 +10,7 @@ import {
   taxType,
   uploadImage,
 } from '@/lib/admin-api'
+import { normalizeList } from '@/lib/kakao/server'
 
 /** GET /api/admin/templates?q=검색어  — 상품 라이브러리 목록 */
 export async function GET(request: Request) {
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
           ? ((base?.cost_price as number | null | undefined) ?? null)
           : (int(fields.cost_price, 'cost_price') ?? null),
       tax_type: taxType(fields.tax_type) ?? (base?.tax_type as 'taxable' | 'exempt' | undefined) ?? 'taxable',
+      aliases: normalizeList(fields.aliases === undefined ? (base?.aliases ?? []) : fields.aliases),
     }
     const { data, error } = await supabase.from('product_templates').insert(row).select('*').single()
     if (error) return fail(500, error.message)

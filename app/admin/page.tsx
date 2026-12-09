@@ -20,6 +20,8 @@ type OrderRow = {
   total_amount: number
   status: string
   created_at: string
+  channel?: string | null
+  pickup_code?: string | null
   order_items?: OrderItem[]
 }
 
@@ -66,6 +68,7 @@ function Dashboard() {
   const [limit, setLimit] = useState(PAGE)
   const [sales, setSales] = useState<{ totals: Totals; missing: MissingCost[] } | null>(null)
   const [salesError, setSalesError] = useState(false)
+  const [kakaoReview, setKakaoReview] = useState<number | null>(null)
 
   // 오늘 매출·매입·이익은 DB에서 한국 시간 기준으로 집계 (취소 주문 제외)
   const loadSales = useCallback(async (t: string) => {
@@ -80,10 +83,12 @@ function Dashboard() {
 
   const load = useCallback(async () => {
     const t = todayKST()
-    const [o, p] = await Promise.all([
+    const [o, p, k] = await Promise.all([
       adminApi<{ orders: OrderRow[] }>('/api/admin/orders?limit=500'),
       adminApi<{ products: { publish_at: string | null }[] }>(`/api/admin/products?date=${t}&templates=0`),
+      adminApi<{ counts: Record<string, number> }>(`/api/admin/kakao?date=${t}&status=review&limit=1`),
     ])
+    setKakaoReview(k.ok ? (k.data.counts.review ?? 0) : null)
     setToday(t)
     if (!o.ok) showToast('주문을 불러오지 못했어요', 'error')
     setOrders(o.ok ? o.data.orders : [])
@@ -152,6 +157,13 @@ function Dashboard() {
         <span className="flex-1">매출 리포트 <span className="text-caption font-normal text-text-3">요일별·일별</span></span>
         <ChevronRightIcon className="w-5 h-5 text-text-4" />
       </a>
+      <a href="/admin/kakao" className="mt-2 flex items-center h-12 px-4 rounded-xl bg-surface shadow-[inset_0_0_0_1px_var(--line-soft)] text-body font-medium text-text" data-testid="kakao-link">
+        <span className="flex-1">
+          카톡 주문 <span className="text-caption font-normal text-text-3">검수·픽업</span>
+          {!!kakaoReview && <span className="ml-2 text-caption font-semibold text-amber-700">검수 {kakaoReview}</span>}
+        </span>
+        <ChevronRightIcon className="w-5 h-5 text-text-4" />
+      </a>
 
       {/* 주문 */}
       <section className="mt-8">
@@ -215,6 +227,9 @@ function Dashboard() {
                       <div className="flex-1 min-w-0">
                         <p className="text-headline font-semibold text-text truncate">
                           {o.customer_name}
+                          {o.channel === 'kakao' && (
+                            <span className="ml-2 align-middle inline-block h-6 px-2 rounded-full text-micro leading-6 font-semibold bg-fill text-text-2 num">카톡{o.pickup_code ? ' ' + o.pickup_code : ''}</span>
+                          )}
                           <span className={`ml-2 align-middle inline-block h-6 px-2.5 rounded-full text-micro leading-6 font-semibold ${st.tone}`}>{st.label}</span>
                         </p>
                         <p className="mt-0.5 text-caption text-text-3 truncate">{summary}</p>
@@ -240,6 +255,7 @@ function Dashboard() {
                         ))}
                       </div>
                       <dl className="mt-3 space-y-1.5 text-caption">
+                        {o.customer_phone && (
                         <div className="flex gap-3">
                           <dt className="w-14 text-text-3">연락처</dt>
                           <dd>
@@ -248,6 +264,7 @@ function Dashboard() {
                             </a>
                           </dd>
                         </div>
+                        )}
                         {o.memo && (
                           <div className="flex gap-3">
                             <dt className="w-14 text-text-3">요청</dt>

@@ -8,6 +8,7 @@ import { addDays, digits, shortDate, toInt, won } from '@/lib/admin-ui'
 import { AdminShell, useAdminToast } from '@/components/admin/AdminShell'
 import { Sheet } from '@/components/admin/Sheet'
 import { CostTaxFields } from '@/components/admin/CostFields'
+import { AliasField } from '@/components/admin/AliasField'
 import { ProductImage } from '@/components/ProductImage'
 import { BackIcon, CalendarIcon, ChevronRightIcon, ImageIcon, PlusIcon } from '@/components/Icons'
 import {
@@ -36,6 +37,7 @@ type Draft = {
   is_active: boolean
   publish: PublishValue
   saveTemplate: boolean
+  aliases: string[]
 }
 
 export default function ProductsPage() {
@@ -117,6 +119,7 @@ function Products() {
       is_active: true,
       publish: PUBLISH_NOW,
       saveTemplate: false,
+      aliases: [],
     })
   }
 
@@ -138,6 +141,7 @@ function Products() {
       is_active: p.is_active,
       publish: publishFromISO(p.publish_at),
       saveTemplate: false,
+      aliases: p.aliases ?? [],
     })
   }
 
@@ -182,6 +186,7 @@ function Products() {
       sale_date: draft.sale_date,
       is_active: draft.is_active,
       publish_at: publishAt,
+      aliases: draft.aliases,
     }
     const changed = draft.id !== undefined && (draft.cost !== draft.origCost || draft.tax !== draft.origTax)
     // 이미 받은 주문에도 반영: 매입가를 처음 넣는 경우엔 비어 있던 항목만 채우고, 아니면 덮어씁니다
@@ -213,6 +218,7 @@ function Products() {
           default_stock: stock,
           cost_price: row.cost_price,
           tax_type: row.tax_type,
+          aliases: row.aliases,
         },
       })
       note = !t.ok ? `${note} (라이브러리 저장은 실패했어요)` : `${note} · 라이브러리에도 저장했어요`
@@ -246,6 +252,7 @@ function Products() {
         default_stock: toInt(draft.stock) || 0,
         cost_price: draft.cost === '' ? null : Number(draft.cost),
         tax_type: draft.tax,
+        aliases: draft.aliases,
       },
     })
     setBusy(false)
@@ -430,6 +437,7 @@ function Products() {
               </label>
               <input id="p-name" className="field" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} required />
             </div>
+            <AliasField id="p-alias" value={draft.aliases} onChange={(v) => setDraft({ ...draft, aliases: v })} />
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="field-label" htmlFor="p-price">

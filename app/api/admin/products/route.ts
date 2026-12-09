@@ -15,6 +15,7 @@ import {
 } from '@/lib/admin-api'
 import { isISODate, parsePublishAt, todayKST } from '@/lib/kst'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { normalizeList } from '@/lib/kakao/server'
 
 /**
  * GET /api/admin/products?date=YYYY-MM-DD | ?all=1 | ?before=YYYY-MM-DD (&templates=0)
@@ -111,6 +112,9 @@ async function prepareOne(supabase: SupabaseClient, fields: Record<string, unkno
       : (int(fields.cost_price, 'cost_price') ?? null)
   const tax = taxType(fields.tax_type) ?? (template?.tax_type as 'taxable' | 'exempt' | undefined) ?? 'taxable'
 
+  // 카톡 주문 별칭: 보내면 그 값, 아니면 라이브러리 상품의 별칭
+  const aliases = fields.aliases === undefined ? normalizeList(template?.aliases ?? []) : normalizeList(fields.aliases)
+
   const saleDate = date(fields.sale_date) ?? todayKST()
   const row: Record<string, unknown> = {
     name,
@@ -120,6 +124,7 @@ async function prepareOne(supabase: SupabaseClient, fields: Record<string, unkno
     image_url: imageUrl,
     cost_price: costPrice,
     tax_type: tax,
+    aliases,
     sale_date: saleDate,
     is_active: bool(fields.is_active) ?? true,
     // 생략/null/"now" = 즉시 공개, "HH:MM" = sale_date의 그 시각(KST), ISO = 그 시각
@@ -129,7 +134,7 @@ async function prepareOne(supabase: SupabaseClient, fields: Record<string, unkno
   if (sortOrder !== undefined) row.sort_order = sortOrder
 
   const tpl = bool(fields.save_as_template)
-    ? { name, description, image_url: imageUrl, default_price: price, default_stock: stock, cost_price: costPrice, tax_type: tax }
+    ? { name, description, image_url: imageUrl, default_price: price, default_stock: stock, cost_price: costPrice, tax_type: tax, aliases }
     : null
   return { row, tpl }
 }

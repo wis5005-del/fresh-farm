@@ -15,6 +15,8 @@ export interface Product {
   cost_price?: number | null
   /** 과세(기본) | 면세 */
   tax_type?: TaxType
+  /** 카톡 주문 별칭 */
+  aliases?: string[] | null
   created_at: string
 }
 
@@ -27,6 +29,10 @@ export interface Order {
   total_amount: number
   status: string
   order_number: string | null
+  channel?: string | null
+  /** 카톡 주문 픽업 번호(4자리) */
+  pickup_code?: string | null
+  sale_date?: string | null
   created_at: string
 }
 
@@ -50,6 +56,8 @@ export interface ProductTemplate {
   default_stock: number | null
   cost_price?: number | null
   tax_type?: TaxType
+  /** 카톡 주문 별칭 */
+  aliases?: string[] | null
   sort_order: number | null
   created_at: string
   updated_at: string

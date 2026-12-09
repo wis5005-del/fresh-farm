@@ -13,6 +13,7 @@ import {
   uploadImage,
 } from '@/lib/admin-api'
 import { parsePublishAt, todayKST } from '@/lib/kst'
+import { normalizeList } from '@/lib/kakao/server'
 
 /**
  * PATCH /api/admin/products/:id
@@ -60,6 +61,7 @@ export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/prod
       }
       patch.publish_at = parsePublishAt(fields.publish_at, base ?? todayKST())
     }
+    if (fields.aliases !== undefined) patch.aliases = normalizeList(fields.aliases)
     if (fields.image_url !== undefined) patch.image_url = str(fields.image_url) ?? null
     const b64 = str(fields.image ?? fields.image_base64)
     if (file || b64) patch.image_url = await uploadImage(supabase, { file, base64: b64, mime: str(fields.image_type) }, 'products')
