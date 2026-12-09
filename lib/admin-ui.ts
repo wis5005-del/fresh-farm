@@ -19,5 +19,5 @@ export function addDays(d: string, n: number) {
 
 export function isMissingTable(err: { message?: string; code?: string } | null) {
   if (!err) return false
-  return err.code === 'PGRST205' || err.code === '42P01' || /product_templates/.test(err.message || '')
+  return err.code === 'PGRST205' || err.code === '42P01' || /product_templates.*(does not exist|schema cache)|Could not find the table/.test(err.message || '')
 }

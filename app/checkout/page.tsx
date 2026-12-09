@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
+import { placeOrder } from '@/lib/orders'
 import { useRouter } from 'next/navigation'
 import { PageHeader } from '@/components/PageHeader'
 import { ProductImage } from '@/components/ProductImage'
@@ -38,53 +39,19 @@ export default function CheckoutPage() {
     const pickupTime = formData.get('pickupTime') as string
     const memo = formData.get('memo') as string
 
-    const supabase = createClient()
-
-    // 아직 공개 전인 상품이 장바구니에 있으면 주문하지 않아요 (DB 시계로 판단)
-    const { data: blocked } = await supabase.rpc('unpublished_product_ids', {
-      p_ids: cart.map((item) => item.id),
+    const res = await placeOrder(createClient(), {
+      name,
+      phone,
+      items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity })),
+      pickupTime,
+      memo,
     })
-    if (blocked && blocked.length > 0) {
-      const names = cart.filter((item) => blocked.includes(item.id)).map((item) => item.name)
-      showToast(`아직 공개 전인 상품이 있어요: ${names.join(', ')}`, 'error')
+    if (!res.ok) {
+      showToast(res.message, 'error')
       setLoading(false)
       return
     }
-
-    const { data: order, error } = await supabase
-      .from('orders')
-      .insert({
-        customer_name: name,
-        customer_phone: phone,
-        pickup_time: pickupTime || null,
-        memo: memo || null,
-        total_amount: total,
-        status: 'pending',
-        order_number: `ORD-${Date.now().toString().slice(-8)}`,
-      })
-      .select()
-      .single()
-
-    if (error || !order) {
-      showToast('주문에 실패했습니다.', 'error')
-      setLoading(false)
-      return
-    }
-
-    for (const item of cart) {
-      await supabase.from('order_items').insert({
-        order_id: order.id,
-        product_id: item.id,
-        product_name: item.name,
-        quantity: item.quantity,
-        price: item.price,
-      })
-
-      await supabase
-        .from('products')
-        .update({ stock: item.stock - item.quantity })
-        .eq('id', item.id)
-    }
+    const order = { id: res.order.order_id }
 
     localStorage.removeItem('cart')
     setLoading(false)

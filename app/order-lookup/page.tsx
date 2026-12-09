@@ -13,6 +13,7 @@ const STATUS_STYLE: Record<string, string> = {
 }
 
 export default function OrderLookupPage() {
+  const [orderNumber, setOrderNumber] = useState('')
   const [phone, setPhone] = useState('')
   const [orders, setOrders] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
@@ -20,18 +21,16 @@ export default function OrderLookupPage() {
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault()
-    if (!phone.trim()) return
+    if (!phone.trim() || !orderNumber.trim()) return
 
     setLoading(true)
-    const supabase = createClient()
+    // 주문번호 + 연락처가 모두 맞는 주문만 보여줘요 (연락처만으로는 조회할 수 없어요)
+    const { data } = await createClient().rpc('lookup_order', {
+      p_order_number: orderNumber.trim(),
+      p_phone: phone.trim(),
+    })
 
-    const { data } = await supabase
-      .from('orders')
-      .select(`*, order_items(*)`)
-      .eq('customer_phone', phone.trim())
-      .order('created_at', { ascending: false })
-
-    setOrders(data || [])
+    setOrders(data ? [data] : [])
     setSearched(true)
     setLoading(false)
   }
@@ -42,9 +41,22 @@ export default function OrderLookupPage() {
 
       <main className="container-narrow pt-6 pb-16 space-y-3">
         <form onSubmit={handleSearch} className="card p-5">
-          <h2 className="text-headline font-semibold">연락처로 조회</h2>
-          <p className="mt-1 text-caption text-text-3">주문할 때 입력한 연락처를 입력해 주세요.</p>
+          <h2 className="text-headline font-semibold">주문번호로 조회</h2>
+          <p className="mt-1 text-caption text-text-3">주문 완료 화면의 주문번호와 주문할 때 입력한 연락처를 입력해 주세요.</p>
           <div className="mt-5">
+            <label htmlFor="lookup-order" className="field-label">주문번호</label>
+            <input
+              id="lookup-order"
+              value={orderNumber}
+              onChange={(e) => setOrderNumber(e.target.value)}
+              placeholder="ORD-00000000"
+              className="field num"
+              autoCapitalize="characters"
+              autoComplete="off"
+              required
+            />
+          </div>
+          <div className="mt-4">
             <label htmlFor="lookup-phone" className="field-label">연락처</label>
             <input
               id="lookup-phone"
@@ -69,7 +81,7 @@ export default function OrderLookupPage() {
                   <ReceiptIcon className="w-6 h-6" strokeWidth={1.5} />
                 </div>
                 <p className="mt-3 text-headline font-semibold">주문 내역이 없습니다</p>
-                <p className="mt-1 text-caption text-text-3">연락처를 다시 확인해 주세요</p>
+                <p className="mt-1 text-caption text-text-3">주문번호와 연락처를 다시 확인해 주세요</p>
               </div>
             ) : (
               orders.map((order) => (

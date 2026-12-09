@@ -1,10 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createClient } from '@/lib/supabase'
+import { adminApi, uploadAdminImage } from '@/lib/admin-client'
 import type { Product, TaxType } from '@/types'
 import { isScheduledFuture, publishLabel, todayKST } from '@/lib/kst'
-import { addDays, digits, isMissingTable, shortDate, toInt, won } from '@/lib/admin-ui'
+import { addDays, digits, shortDate, toInt, won } from '@/lib/admin-ui'
 import { AdminShell, useAdminToast } from '@/components/admin/AdminShell'
 import { Sheet } from '@/components/admin/Sheet'
 import { CostTaxFields } from '@/components/admin/CostFields'
@@ -77,17 +77,12 @@ function Products() {
   }, [])
 
   const load = useCallback(async () => {
-    const supabase = createClient()
-    let query = supabase.from('products').select('*')
-    if (!all) query = query.eq('sale_date', date)
-    const { data, error } = await query
-      .order('sale_date', { ascending: false })
-      .order('sort_order', { ascending: true, nullsFirst: false })
-      .order('created_at', { ascending: true })
-    if (error) showToast('상품을 불러오지 못했어요', 'error')
-    setProducts((data || []) as Product[])
-    const t = await supabase.from('product_templates').select('name')
-    setTemplateNames(new Set(((t.data || []) as { name: string }[]).map((x) => x.name.trim())))
+    const r = await adminApi<{ products: Product[]; templates: { name: string }[] }>(
+      all ? '/api/admin/products?all=1' : `/api/admin/products?date=${date}`
+    )
+    if (!r.ok) showToast('상품을 불러오지 못했어요', 'error')
+    setProducts(r.ok ? r.data.products : [])
+    setTemplateNames(new Set((r.ok ? r.data.templates : []).map((x) => x.name.trim())))
     setLoadedKey(`${all ? 'all' : date}`)
   }, [date, all, showToast])
 
@@ -155,16 +150,12 @@ function Products() {
       return
     }
     setUploading(true)
-    const supabase = createClient()
-    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
-    const path = `products/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
-    const { error } = await supabase.storage.from('product-images').upload(path, file, { contentType: file.type || undefined })
+    const url = await uploadAdminImage(file, 'products')
     setUploading(false)
-    if (error) {
+    if (!url) {
       showToast('사진을 올리지 못했어요', 'error')
       return
     }
-    const url = supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl
     setDraft((d) => (d ? { ...d, image_url: url } : d))
   }
 
@@ -180,7 +171,6 @@ function Products() {
     const stock = toInt(draft.stock)
     if (!draft.name.trim() || Number.isNaN(price) || Number.isNaN(stock)) return
     setBusy(true)
-    const supabase = createClient()
     const row = {
       name: draft.name.trim(),
       description: draft.description.trim() || null,
@@ -193,36 +183,39 @@ function Products() {
       is_active: draft.is_active,
       publish_at: publishAt,
     }
-    const { error } = draft.id
-      ? await supabase.from('products').update(row).eq('id', draft.id)
-      : await supabase.from('products').insert(row)
-    if (error) {
+    const changed = draft.id !== undefined && (draft.cost !== draft.origCost || draft.tax !== draft.origTax)
+    // 이미 받은 주문에도 반영: 매입가를 처음 넣는 경우엔 비어 있던 항목만 채우고, 아니면 덮어씁니다
+    const applyMode = changed && draft.applyPast ? (draft.origCost === '' && draft.origTax === draft.tax ? 'missing' : 'all') : undefined
+    const res = draft.id
+      ? await adminApi<{ applied_order_items?: number; apply_error?: string }>(`/api/admin/products/${draft.id}`, {
+          method: 'PATCH',
+          body: { ...row, ...(applyMode ? { apply_to_orders: applyMode } : {}) },
+        })
+      : await adminApi('/api/admin/products', { method: 'POST', body: row })
+    if (!res.ok) {
       setBusy(false)
       showToast('저장하지 못했어요. 다시 시도해 주세요', 'error')
       return
     }
     let note = draft.id ? '수정했어요' : '등록했어요'
-    // 이미 받은 주문에도 반영 (선택). 매입가를 처음 넣는 경우엔 비어 있던 항목만 채워서 기존 스냅샷을 지키지 않아도 되는 부분만 건드립니다.
-    if (draft.id && (draft.cost !== draft.origCost || draft.tax !== draft.origTax) && draft.applyPast) {
-      const r = await supabase.rpc('apply_product_cost_to_orders', {
-        p_product_id: draft.id,
-        p_cost_price: row.cost_price,
-        p_tax_type: row.tax_type,
-        p_only_missing: draft.origCost === '' && draft.origTax === draft.tax,
-      })
-      note = r.error ? `${note} (지난 주문 반영은 실패했어요)` : r.data > 0 ? `${note} · 지난 주문 ${r.data}건에도 반영` : note
+    if (applyMode) {
+      const d = res.data as { applied_order_items?: number; apply_error?: string }
+      note = d.apply_error ? `${note} (지난 주문 반영은 실패했어요)` : d.applied_order_items ? `${note} · 지난 주문 ${d.applied_order_items}건에도 반영` : note
     }
     if (draft.saveTemplate && !templateNames.has(row.name)) {
-      const t = await supabase.from('product_templates').insert({
-        name: row.name,
-        description: row.description,
-        image_url: row.image_url,
-        default_price: price,
-        default_stock: stock,
-        cost_price: row.cost_price,
-        tax_type: row.tax_type,
+      const t = await adminApi('/api/admin/templates', {
+        method: 'POST',
+        body: {
+          name: row.name,
+          description: row.description,
+          image_url: row.image_url,
+          default_price: price,
+          default_stock: stock,
+          cost_price: row.cost_price,
+          tax_type: row.tax_type,
+        },
       })
-      note = t.error ? `${note} (라이브러리 저장은 실패했어요)` : `${note} · 라이브러리에도 저장했어요`
+      note = !t.ok ? `${note} (라이브러리 저장은 실패했어요)` : `${note} · 라이브러리에도 저장했어요`
     }
     setBusy(false)
     setDraft(null)
@@ -233,8 +226,8 @@ function Products() {
   async function toggleActive(p: Product) {
     const next = !p.is_active
     setProducts((list) => list.map((x) => (x.id === p.id ? { ...x, is_active: next } : x)))
-    const { error } = await createClient().from('products').update({ is_active: next }).eq('id', p.id)
-    if (error) {
+    const r = await adminApi(`/api/admin/products/${p.id}`, { method: 'PATCH', body: { is_active: next } })
+    if (!r.ok) {
       setProducts((list) => list.map((x) => (x.id === p.id ? { ...x, is_active: p.is_active } : x)))
       showToast('바꾸지 못했어요', 'error')
     }
@@ -243,9 +236,9 @@ function Products() {
   async function saveAsTemplate() {
     if (!draft?.id || busy) return
     setBusy(true)
-    const { error } = await createClient()
-      .from('product_templates')
-      .insert({
+    const r = await adminApi('/api/admin/templates', {
+      method: 'POST',
+      body: {
         name: draft.name.trim(),
         description: draft.description.trim() || null,
         image_url: draft.image_url || null,
@@ -253,10 +246,11 @@ function Products() {
         default_stock: toInt(draft.stock) || 0,
         cost_price: draft.cost === '' ? null : Number(draft.cost),
         tax_type: draft.tax,
-      })
+      },
+    })
     setBusy(false)
-    if (error) {
-      showToast(isMissingTable(error) ? '라이브러리 테이블이 아직 없어요' : '저장하지 못했어요', 'error')
+    if (!r.ok) {
+      showToast('저장하지 못했어요', 'error')
       return
     }
     setTemplateNames((s) => new Set(s).add(draft.name.trim()))
@@ -267,10 +261,10 @@ function Products() {
     if (!draft?.id || busy) return
     if (!confirm(`'${draft.name}'을(를) 삭제할까요?`)) return
     setBusy(true)
-    const { error } = await createClient().from('products').delete().eq('id', draft.id)
+    const r = await adminApi(`/api/admin/products/${draft.id}`, { method: 'DELETE' })
     setBusy(false)
-    if (error) {
-      showToast(error.code === '23503' ? '주문이 있는 상품은 지울 수 없어요. 숨김으로 바꿔 주세요' : '삭제하지 못했어요', 'error')
+    if (!r.ok) {
+      showToast(r.status === 409 ? '주문이 있는 상품은 지울 수 없어요. 숨김으로 바꿔 주세요' : '삭제하지 못했어요', 'error')
       return
     }
     setDraft(null)

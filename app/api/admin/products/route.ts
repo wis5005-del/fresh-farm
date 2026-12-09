@@ -17,31 +17,49 @@ import { isISODate, parsePublishAt, todayKST } from '@/lib/kst'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 /**
- * GET /api/admin/products?date=YYYY-MM-DD
+ * GET /api/admin/products?date=YYYY-MM-DD | ?all=1 | ?before=YYYY-MM-DD (&templates=0)
  * 해당 판매일(기본: 오늘 KST)의 상품과 전체 상품 라이브러리(템플릿)를 돌려줍니다.
  */
 export async function GET(request: Request) {
-  const denied = requireAdmin(request)
+  const denied = await requireAdmin(request)
   if (denied) return denied
 
   const url = new URL(request.url)
-  const d = url.searchParams.get('date') || todayKST()
+  const all = url.searchParams.get('all') === '1'
+  const before = url.searchParams.get('before')
+  const withTemplates = url.searchParams.get('templates') !== '0'
+  let d = url.searchParams.get('date') || todayKST()
   if (!isISODate(d)) return fail(400, 'date must be YYYY-MM-DD')
 
   try {
     const supabase = serverSupabase()
-    const [products, templates] = await Promise.all([
-      supabase
+    // ?before=YYYY-MM-DD : 그 날짜 이전에 상품이 있었던 가장 최근 날짜의 상품 (어제 상품 불러오기)
+    if (before) {
+      if (!isISODate(before)) return fail(400, 'before must be YYYY-MM-DD')
+      const { data: last, error: lErr } = await supabase
         .from('products')
-        .select('*')
-        .eq('sale_date', d)
+        .select('sale_date')
+        .lt('sale_date', before)
+        .order('sale_date', { ascending: false })
+        .limit(1)
+      if (lErr) return fail(500, lErr.message)
+      if (!last || last.length === 0 || !last[0].sale_date) return json({ date: null, products: [] })
+      d = last[0].sale_date as string
+    }
+    let pq = supabase.from('products').select('*')
+    if (!all) pq = pq.eq('sale_date', d)
+    const [products, templates] = await Promise.all([
+      pq
+        .order('sale_date', { ascending: false })
         .order('sort_order', { ascending: true, nullsFirst: false })
         .order('created_at', { ascending: true }),
-      supabase.from('product_templates').select('*').order('name', { ascending: true }),
+      withTemplates
+        ? supabase.from('product_templates').select('*').order('name', { ascending: true })
+        : Promise.resolve({ data: [], error: null }),
     ])
     if (products.error) return fail(500, products.error.message)
     return json({
-      date: d,
+      date: all ? null : d,
       products: products.data,
       templates: templates.error ? [] : templates.data,
       ...(templates.error ? { templates_error: templates.error.message } : {}),
@@ -54,11 +72,12 @@ export async function GET(request: Request) {
 
 type Created = { product: Record<string, unknown>; template?: Record<string, unknown> }
 
-async function createOne(
-  supabase: SupabaseClient,
-  fields: Record<string, unknown>,
-  file: File | null
-): Promise<Created> {
+type Prepared = {
+  row: Record<string, unknown>
+  tpl: Record<string, unknown> | null
+}
+
+async function prepareOne(supabase: SupabaseClient, fields: Record<string, unknown>, file: File | null): Promise<Prepared> {
   const templateId = str(fields.template_id)
   let template: Record<string, unknown> | null = null
   if (templateId) {
@@ -109,16 +128,20 @@ async function createOne(
   const sortOrder = int(fields.sort_order, 'sort_order')
   if (sortOrder !== undefined) row.sort_order = sortOrder
 
+  const tpl = bool(fields.save_as_template)
+    ? { name, description, image_url: imageUrl, default_price: price, default_stock: stock, cost_price: costPrice, tax_type: tax }
+    : null
+  return { row, tpl }
+}
+
+async function createOne(supabase: SupabaseClient, fields: Record<string, unknown>, file: File | null): Promise<Created> {
+  const { row, tpl: tplRow } = await prepareOne(supabase, fields, file)
   const { data: product, error } = await supabase.from('products').insert(row).select('*').single()
   if (error) throw new Error(`product insert failed: ${error.message}`)
 
   const result: Created = { product }
-  if (bool(fields.save_as_template)) {
-    const { data: tpl, error: tErr } = await supabase
-      .from('product_templates')
-      .insert({ name, description, image_url: imageUrl, default_price: price, default_stock: stock, cost_price: costPrice, tax_type: tax })
-      .select('*')
-      .single()
+  if (tplRow) {
+    const { data: tpl, error: tErr } = await supabase.from('product_templates').insert(tplRow).select('*').single()
     if (tErr) throw new Error(`product created (id ${product.id}) but template save failed: ${tErr.message}`)
     result.template = tpl
   }
@@ -128,11 +151,11 @@ async function createOne(
 /**
  * POST /api/admin/products
  * 단건: { name, price, stock, cost_price?(원, 1개당 매입가), tax_type?('taxable'=과세(기본) | 'exempt'=면세), sale_date?, publish_at?(ISO | "HH:MM" KST | null=바로 공개), description?, image?(base64), image_url?, template_id?, save_as_template? }
- * 여러 건: { items: [ ...위와 같은 객체 ] }  (각 항목은 따로 처리되어 결과가 항목별로 돌아옵니다)
+ * 여러 건: { items: [ ...위와 같은 객체 ], atomic? }  (기본은 항목별 처리·결과, atomic: true면 전부 성공하거나 전부 실패)
  * multipart/form-data도 됩니다(파일 필드 이름: image).
  */
 export async function POST(request: Request) {
-  const denied = requireAdmin(request)
+  const denied = await requireAdmin(request)
   if (denied) return denied
 
   let body
@@ -153,6 +176,23 @@ export async function POST(request: Request) {
   if (Array.isArray(items)) {
     if (items.length === 0) return fail(400, 'items is empty')
     if (items.length > 50) return fail(400, 'at most 50 items per request')
+    // atomic: true → 전부 검사한 뒤 한 번에 넣습니다(하나라도 틀리면 아무것도 안 들어감). 관리자 화면이 사용.
+    if (bool(body.fields.atomic)) {
+      const rows: Record<string, unknown>[] = []
+      try {
+        for (const item of items) {
+          if (!item || typeof item !== 'object') throw new Error('item must be an object')
+          const { row, tpl } = await prepareOne(supabase, item as Record<string, unknown>, null)
+          if (tpl) throw new Error('save_as_template is not supported with atomic')
+          rows.push(row)
+        }
+      } catch (e) {
+        return fail(400, errorMessage(e))
+      }
+      const { data, error } = await supabase.from('products').insert(rows).select('*')
+      if (error) return fail(500, `product insert failed: ${error.message}`)
+      return json({ created: data?.length ?? 0, failed: 0, products: data }, 201)
+    }
     const results = []
     for (const item of items) {
       if (!item || typeof item !== 'object') {

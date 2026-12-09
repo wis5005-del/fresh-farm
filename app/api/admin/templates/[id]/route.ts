@@ -13,7 +13,7 @@ import {
 
 /** PATCH /api/admin/templates/:id — name, description, default_price, default_stock, cost_price, tax_type, image | image_url */
 export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/templates/[id]'>) {
-  const denied = requireAdmin(request)
+  const denied = await requireAdmin(request)
   if (denied) return denied
   const { id } = await ctx.params
 
@@ -48,7 +48,7 @@ export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/temp
 
 /** DELETE /api/admin/templates/:id — 템플릿만 지우고, 이미 만든 판매 상품은 그대로 둡니다 */
 export async function DELETE(request: Request, ctx: RouteContext<'/api/admin/templates/[id]'>) {
-  const denied = requireAdmin(request)
+  const denied = await requireAdmin(request)
   if (denied) return denied
   const { id } = await ctx.params
   try {

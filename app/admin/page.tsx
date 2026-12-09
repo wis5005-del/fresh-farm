@@ -1,11 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { createClient } from '@/lib/supabase'
+import { adminApi } from '@/lib/admin-client'
 import { publishLabel, todayKST } from '@/lib/kst'
 import { shortDate, won } from '@/lib/admin-ui'
 import type { OrderItem } from '@/types'
-import { fetchDaily, fetchMissing, totalsOf, type MissingCost, type Totals } from '@/lib/sales'
+import { fetchSales, totalsOf, type MissingCost, type Totals } from '@/lib/sales'
 import { AdminShell, adminLogout, useAdminToast } from '@/components/admin/AdminShell'
 import { MoreMenu } from '@/components/admin/MoreMenu'
 import { ChevronRightIcon, PlusIcon } from '@/components/Icons'
@@ -69,32 +69,30 @@ function Dashboard() {
 
   // 오늘 매출·매입·이익은 DB에서 한국 시간 기준으로 집계 (취소 주문 제외)
   const loadSales = useCallback(async (t: string) => {
-    const supabase = createClient()
-    const [rows, miss] = await Promise.all([fetchDaily(supabase, t, t), fetchMissing(supabase, t, t)])
-    if (!rows) {
+    const r = await fetchSales(t, t)
+    if (!r) {
       setSalesError(true)
       return
     }
     setSalesError(false)
-    setSales({ totals: totalsOf(rows), missing: miss ?? [] })
+    setSales({ totals: totalsOf(r.rows), missing: r.missing })
   }, [])
 
   const load = useCallback(async () => {
-    const supabase = createClient()
     const t = todayKST()
     const [o, p] = await Promise.all([
-      supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }),
-      supabase.from('products').select('id, is_active, publish_at').eq('sale_date', t),
+      adminApi<{ orders: OrderRow[] }>('/api/admin/orders?limit=500'),
+      adminApi<{ products: { publish_at: string | null }[] }>(`/api/admin/products?date=${t}&templates=0`),
     ])
     setToday(t)
-    if (o.error) showToast('주문을 불러오지 못했어요', 'error')
-    setOrders((o.data || []) as OrderRow[])
+    if (!o.ok) showToast('주문을 불러오지 못했어요', 'error')
+    setOrders(o.ok ? o.data.orders : [])
     await loadSales(t)
-    if (p.data) {
+    if (p.ok) {
       const now = Date.now()
       setProductStats({
-        total: p.data.length,
-        scheduled: p.data.filter((x) => x.publish_at && new Date(x.publish_at).getTime() > now).length,
+        total: p.data.products.length,
+        scheduled: p.data.products.filter((x) => x.publish_at && new Date(x.publish_at).getTime() > now).length,
       })
     }
     setLoading(false)
@@ -107,8 +105,8 @@ function Dashboard() {
   async function setStatus(id: string, status: string) {
     const prev = orders
     setOrders((list) => list.map((o) => (o.id === id ? { ...o, status } : o)))
-    const { error } = await createClient().from('orders').update({ status }).eq('id', id)
-    if (error) {
+    const r = await adminApi(`/api/admin/orders/${id}`, { method: 'PATCH', body: { status } })
+    if (!r.ok) {
       setOrders(prev)
       showToast('상태를 바꾸지 못했어요', 'error')
       return

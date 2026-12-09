@@ -1,6 +1,8 @@
 import { createHash, timingSafeEqual, randomUUID } from 'node:crypto'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import 'server-only'
 import { todayKST, isISODate } from './kst'
+import { readSessionCookie, verifySessionToken } from './admin-session'
 
 export const BUCKET = 'product-images'
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024 // Vercel 함수 본문 한도(4.5MB) 안쪽
@@ -13,37 +15,83 @@ export function fail(status: number, error: string, details?: unknown) {
   return json({ error, ...(details !== undefined ? { details } : {}) }, status)
 }
 
-// ───────── 인증: Authorization: Bearer <ADMIN_API_TOKEN> ─────────
+// ───────── 인증 ─────────
+// 1) Authorization: Bearer <ADMIN_API_TOKEN>  (봇·자동화용)
+// 2) 관리자 화면 세션 쿠키 (서명된 httpOnly 쿠키). 쓰기 요청은 같은 출처(Origin)에서 온 것만 허용(CSRF 방지)
 function digest(v: string) {
   return createHash('sha256').update(v, 'utf8').digest()
 }
 
-/** 토큰이 맞으면 null, 아니면 401/500 응답을 돌려줍니다. (상수 시간 비교) */
-export function requireAdmin(request: Request): Response | null {
-  const expected = process.env.ADMIN_API_TOKEN
-  if (!expected || expected.length < 16) {
-    return fail(500, 'ADMIN_API_TOKEN is not configured on the server')
-  }
+/** 일정 시간 비교 (길이 정보도 새지 않도록 SHA-256으로 고정 길이 비교) */
+export function safeCompare(given: string, expected: string) {
+  return timingSafeEqual(digest(given), digest(expected)) && given.length > 0
+}
+
+function bearerOk(request: Request): boolean | null {
   const header = request.headers.get('authorization') || ''
   const match = /^Bearer\s+(.+)$/i.exec(header.trim())
-  const given = match ? match[1].trim() : ''
-  // 길이 정보가 새지 않도록 양쪽을 SHA-256으로 고정 길이로 만든 뒤 비교
-  const ok = timingSafeEqual(digest(given), digest(expected)) && given.length > 0
-  return ok ? null : fail(401, 'unauthorized')
+  if (!match) return null
+  const expected = process.env.ADMIN_API_TOKEN
+  if (!expected || expected.length < 16) return false
+  return safeCompare(match[1].trim(), expected)
 }
 
-// ───────── Supabase (서버 전용) ─────────
-// SUPABASE_SERVICE_ROLE_KEY가 있으면 그것을, 없으면 앱과 같은 anon 키를 씁니다.
-// (현재 RLS가 anon 쓰기를 허용하므로 anon으로도 동작합니다. 토큰 검사가 이 API의 문지기입니다.)
+function sameOrigin(request: Request) {
+  const origin = request.headers.get('origin')
+  const host = request.headers.get('x-forwarded-host') || request.headers.get('host')
+  if (!origin) {
+    // 일부 브라우저는 같은 출처 GET/HEAD에 Origin을 안 붙입니다. 쓰기 요청은 Origin 필수.
+    return request.method === 'GET' || request.method === 'HEAD'
+  }
+  try {
+    return new URL(origin).host === host
+  } catch {
+    return false
+  }
+}
+
+/** 통과하면 null, 아니면 401/403 응답 */
+export async function requireAdmin(request: Request): Promise<Response | null> {
+  const bearer = bearerOk(request)
+  if (bearer === true) return null
+  if (bearer === false) return fail(401, 'unauthorized')
+  const ok = await verifySessionToken(readSessionCookie(request.headers.get('cookie')))
+  if (!ok) return fail(401, 'unauthorized')
+  if (!sameOrigin(request)) return fail(403, 'cross-origin request rejected')
+  return null
+}
+
+// ───────── Supabase (서버 전용, service_role) ─────────
+// 관리자 데이터는 항상 service_role 키로만 읽고 씁니다. 브라우저에는 이 키가 절대 가지 않습니다.
+// 실수로 공개(anon/publishable) 키를 넣으면 거부합니다.
+export function serviceKeyProblem(key: string | undefined): string | null {
+  if (!key) return 'SUPABASE_SERVICE_ROLE_KEY is not configured on the server'
+  if (process.env.ALLOW_NON_SERVICE_KEY_FOR_LOCAL_TESTS === '1' && process.env.VERCEL !== '1') return null
+  if (key.startsWith('sb_publishable_')) return 'SUPABASE_SERVICE_ROLE_KEY holds a publishable (public) key, not a secret key'
+  if (key.startsWith('sb_secret_')) return null
+  const parts = key.split('.')
+  if (parts.length === 3) {
+    try {
+      const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))
+      return payload.role === 'service_role' ? null : `SUPABASE_SERVICE_ROLE_KEY has role "${payload.role}", not service_role`
+    } catch {
+      return 'SUPABASE_SERVICE_ROLE_KEY is not a valid key'
+    }
+  }
+  return 'SUPABASE_SERVICE_ROLE_KEY is not a recognised Supabase secret key'
+}
+
 export function serverSupabase(): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  if (!url || !key) throw new Error('Supabase env is not configured')
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  const problem = serviceKeyProblem(key)
+  if (!url) throw new Error('NEXT_PUBLIC_SUPABASE_URL is not configured')
+  if (problem) throw new Error(problem)
+  return createClient(url, key!, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 
-export function writeMode(): 'service_role' | 'anon' {
-  return process.env.SUPABASE_SERVICE_ROLE_KEY ? 'service_role' : 'anon'
+export function writeMode(): 'service_role' {
+  return 'service_role'
 }
 
 // ───────── 입력 파싱 (JSON 또는 multipart/form-data) ─────────

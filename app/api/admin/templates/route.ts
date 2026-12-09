@@ -13,7 +13,7 @@ import {
 
 /** GET /api/admin/templates?q=검색어  — 상품 라이브러리 목록 */
 export async function GET(request: Request) {
-  const denied = requireAdmin(request)
+  const denied = await requireAdmin(request)
   if (denied) return denied
   const q = new URL(request.url).searchParams.get('q')?.trim()
 
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
  * 또는 { from_product_id } 로 기존 판매 상품을 그대로 템플릿으로 저장
  */
 export async function POST(request: Request) {
-  const denied = requireAdmin(request)
+  const denied = await requireAdmin(request)
   if (denied) return denied
 
   try {

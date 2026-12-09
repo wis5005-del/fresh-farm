@@ -2,7 +2,7 @@
 // 매출 = Σ 가격×수량, 매입금 = Σ 주문 시점 매입가×수량(미입력은 0원), 순이익 = 매출 − 매입금
 // 부가세: 과세 매출은 부가세 포함 금액이라 공급가액 = 과세매출 − 부가세, 부가세 = 과세매출 ÷ 11 (원 단위 반올림).
 // 면세 매출은 부가세가 없습니다. 날짜는 모두 한국 시간(KST).
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { adminApi } from './admin-client'
 import { addDays } from './admin-ui'
 
 export type DayRow = {
@@ -56,28 +56,28 @@ export function totalsOf(rows: DayRow[]): Totals {
 
 const num = (v: unknown) => Number(v ?? 0) || 0
 
-export async function fetchDaily(supabase: SupabaseClient, from: string, to: string): Promise<DayRow[] | null> {
-  const { data, error } = await supabase.rpc('sales_daily', { p_from: from, p_to: to })
-  if (error || !data) return null
-  return (data as Record<string, unknown>[]).map((r) => ({
-    day: String(r.day),
-    orders: num(r.orders),
-    sales: num(r.sales),
-    taxable_sales: num(r.taxable_sales),
-    exempt_sales: num(r.exempt_sales),
-    cost: num(r.cost),
-    missing_lines: num(r.missing_lines),
-  }))
-}
-
-export async function fetchMissing(supabase: SupabaseClient, from: string, to: string): Promise<MissingCost[] | null> {
-  const { data, error } = await supabase.rpc('sales_missing_cost', { p_from: from, p_to: to })
-  if (error || !data) return null
-  return (data as Record<string, unknown>[]).map((r) => ({
-    product_id: (r.product_id as string | null) ?? null,
-    product_name: String(r.product_name),
-    qty: num(r.qty),
-  }))
+/** 서버(/api/admin/sales, service_role)에서 일별 집계와 매입가 미입력 상품을 받아옵니다. */
+export async function fetchSales(from: string, to: string): Promise<{ rows: DayRow[]; missing: MissingCost[] } | null> {
+  const r = await adminApi<{ rows: Record<string, unknown>[]; missing: Record<string, unknown>[] }>(
+    `/api/admin/sales?from=${from}&to=${to}`
+  )
+  if (!r.ok) return null
+  return {
+    rows: r.data.rows.map((x) => ({
+      day: String(x.day),
+      orders: num(x.orders),
+      sales: num(x.sales),
+      taxable_sales: num(x.taxable_sales),
+      exempt_sales: num(x.exempt_sales),
+      cost: num(x.cost),
+      missing_lines: num(x.missing_lines),
+    })),
+    missing: r.data.missing.map((x) => ({
+      product_id: (x.product_id as string | null) ?? null,
+      product_name: String(x.product_name),
+      qty: num(x.qty),
+    })),
+  }
 }
 
 // ───────── 요일 ─────────

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react'
 import { createClient } from '@/lib/supabase'
+import { placeOrder } from '@/lib/orders'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { PageHeader } from '@/components/PageHeader'
 import { ProductImage } from '@/components/ProductImage'
@@ -25,23 +26,15 @@ function OrderForm() {
     }
 
     const supabase = createClient()
-    supabase
-      .from('products')
-      .select('*')
-      .eq('id', productId)
-      .single()
-      .then(async ({ data, error }) => {
-        if (error || !data) {
-          setError('상품을 찾을 수 없습니다.')
-          return
-        }
-        const { data: blocked } = await supabase.rpc('unpublished_product_ids', { p_ids: [data.id] })
-        if (blocked && blocked.length > 0) {
-          setError('아직 공개되지 않은 상품입니다.')
-        } else {
-          setProduct(data)
-        }
-      })
+    // 공개된 상품만 돌려주는 DB 함수 (매입가 같은 내부 정보는 빠져 있어요)
+    supabase.rpc('public_products_by_ids', { p_ids: [productId] }).then(({ data, error }) => {
+      const row = Array.isArray(data) ? data[0] : null
+      if (error || !row) {
+        setError('상품을 찾을 수 없거나 아직 공개되지 않았습니다.')
+        return
+      }
+      setProduct(row)
+    })
   }, [productId])
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -64,49 +57,19 @@ function OrderForm() {
       return
     }
 
-    const supabase = createClient()
-
-    // 아직 공개 전인 상품은 주문할 수 없어요 (DB 시계로 판단)
-    const { data: blocked } = await supabase.rpc('unpublished_product_ids', { p_ids: [product.id] })
-    if (blocked && blocked.length > 0) {
-      showToast('아직 공개되지 않은 상품이에요.', 'error')
-      setLoading(false)
-      return
-    }
-
-    const { data: order, error: orderError } = await supabase
-      .from('orders')
-      .insert({
-        customer_name: name,
-        customer_phone: phone,
-        pickup_time: pickupTime || null,
-        memo: memo || null,
-        total_amount: product.price * quantity,
-        status: 'pending',
-        order_number: `ORD-${Date.now().toString().slice(-8)}`,
-      })
-      .select()
-      .single()
-
-    if (orderError || !order) {
-      console.error(orderError)
-      showToast('주문 저장에 실패했습니다.', 'error')
-      setLoading(false)
-      return
-    }
-
-    await supabase.from('order_items').insert({
-      order_id: order.id,
-      product_id: product.id,
-      product_name: product.name,
-      quantity: quantity,
-      price: product.price,
+    const res = await placeOrder(createClient(), {
+      name,
+      phone,
+      items: [{ product_id: product.id, quantity }],
+      pickupTime,
+      memo,
     })
-
-    await supabase
-      .from('products')
-      .update({ stock: product.stock - quantity })
-      .eq('id', product.id)
+    if (!res.ok) {
+      showToast(res.message, 'error')
+      setLoading(false)
+      return
+    }
+    const order = { id: res.order.order_id }
 
     setLoading(false)
     router.push(`/order-complete?orderId=${order.id}`)

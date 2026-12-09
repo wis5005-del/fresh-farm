@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createClient } from '@/lib/supabase'
+import { adminApi, uploadAdminImage } from '@/lib/admin-client'
 import type { Product, ProductTemplate, TaxType } from '@/types'
 import { isScheduledFuture, publishLabel, todayKST } from '@/lib/kst'
 import { digits, isMissingTable, shortDate, toInt, won } from '@/lib/admin-ui'
@@ -98,22 +98,23 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
   }, [])
 
   const loadTemplates = useCallback(async () => {
-    const { data, error } = await createClient().from('product_templates').select('*').order('name', { ascending: true })
-    if (error) {
-      setTableMissing(isMissingTable(error))
-      if (!isMissingTable(error)) showToast('라이브러리를 불러오지 못했어요', 'error')
+    const r = await adminApi<{ templates: ProductTemplate[] }>('/api/admin/templates')
+    if (!r.ok) {
+      const missing = isMissingTable({ message: r.error })
+      setTableMissing(missing)
+      if (!missing) showToast('라이브러리를 불러오지 못했어요', 'error')
       setTemplates([])
       return
     }
     setTableMissing(false)
-    setTemplates((data || []) as ProductTemplate[])
+    setTemplates(r.data.templates || [])
   }, [showToast])
 
   const loadSale = useCallback(
     async (d: string) => {
-      const { data, error } = await createClient().from('products').select('id, name').eq('sale_date', d)
-      if (error) showToast('판매 상품을 불러오지 못했어요', 'error')
-      const rows = (data || []) as { id: string; name: string }[]
+      const r = await adminApi<{ products: { id: string; name: string }[] }>(`/api/admin/products?date=${d}&templates=0`)
+      if (!r.ok) showToast('판매 상품을 불러오지 못했어요', 'error')
+      const rows = r.ok ? r.data.products : []
       setSaleCount(rows.length)
       setOnSaleNames(new Set(rows.map((r) => r.name.trim())))
     },
@@ -191,9 +192,9 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
         is_active: true,
         publish_at: publishAt,
       }))
-    const { error } = await createClient().from('products').insert(rows)
+    const res = await adminApi('/api/admin/products', { method: 'POST', body: { items: rows, atomic: true } })
     setBusy(false)
-    if (error) {
+    if (!res.ok) {
       showToast('등록하지 못했어요. 다시 시도해 주세요', 'error')
       return
     }
@@ -226,16 +227,12 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       return
     }
     setUploading(true)
-    const supabase = createClient()
-    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
-    const path = `templates/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
-    const { error } = await supabase.storage.from('product-images').upload(path, file, { contentType: file.type || undefined })
+    const url = await uploadAdminImage(file, 'templates')
     setUploading(false)
-    if (error) {
+    if (!url) {
       showToast('사진을 올리지 못했어요', 'error')
       return
     }
-    const url = supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl
     setDraft((d) => (d ? { ...d, image_url: url } : d))
   }
 
@@ -254,13 +251,12 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       cost_price: draft.cost_price === '' ? null : Number(draft.cost_price),
       tax_type: draft.tax_type,
     }
-    const supabase = createClient()
-    const { error } = draft.id
-      ? await supabase.from('product_templates').update(row).eq('id', draft.id)
-      : await supabase.from('product_templates').insert(row)
+    const res = draft.id
+      ? await adminApi(`/api/admin/templates/${draft.id}`, { method: 'PATCH', body: row })
+      : await adminApi('/api/admin/templates', { method: 'POST', body: row })
     setBusy(false)
-    if (error) {
-      showToast(isMissingTable(error) ? 'product_templates 테이블이 아직 없어요' : '저장하지 못했어요', 'error')
+    if (!res.ok) {
+      showToast(isMissingTable({ message: res.error }) ? 'product_templates 테이블이 아직 없어요' : '저장하지 못했어요', 'error')
       return
     }
     setDraft(null)
@@ -272,9 +268,9 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
     if (!draft?.id || busy) return
     if (!confirm(`'${draft.name}'을(를) 라이브러리에서 삭제할까요?\n이미 올린 판매 상품은 그대로 남아요.`)) return
     setBusy(true)
-    const { error } = await createClient().from('product_templates').delete().eq('id', draft.id)
+    const res = await adminApi(`/api/admin/templates/${draft.id}`, { method: 'DELETE' })
     setBusy(false)
-    if (error) {
+    if (!res.ok) {
       showToast('삭제하지 못했어요', 'error')
       return
     }
@@ -293,30 +289,14 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
   async function openImport() {
     if (importLoading) return
     setImportLoading(true)
-    const supabase = createClient()
-    const { data: last, error } = await supabase
-      .from('products')
-      .select('sale_date')
-      .lt('sale_date', date)
-      .order('sale_date', { ascending: false })
-      .limit(1)
-    if (error || !last || last.length === 0 || !last[0].sale_date) {
-      setImportLoading(false)
-      showToast(error ? '불러오지 못했어요' : `${shortDate(date)} 이전 상품이 없어요`, 'error')
-      return
-    }
-    const source = last[0].sale_date as string
-    const { data: rows, error: e2 } = await supabase
-      .from('products')
-      .select('*')
-      .eq('sale_date', source)
-      .order('sort_order', { ascending: true, nullsFirst: false })
-      .order('created_at', { ascending: true })
+    const r = await adminApi<{ date: string | null; products: Product[] }>(`/api/admin/products?before=${date}&templates=0`)
     setImportLoading(false)
-    if (e2 || !rows) {
-      showToast('불러오지 못했어요', 'error')
+    if (!r.ok || !r.data.date) {
+      showToast(!r.ok ? '불러오지 못했어요' : `${shortDate(date)} 이전 상품이 없어요`, 'error')
       return
     }
+    const source = r.data.date
+    const rows = r.data.products
     setImportPub(false)
     setImportSheet({
       source,
@@ -358,9 +338,9 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       publish_at: publishAt,
       ...(r.sort_order != null ? { sort_order: r.sort_order } : {}),
     }))
-    const { error } = await createClient().from('products').insert(rows)
+    const res = await adminApi('/api/admin/products', { method: 'POST', body: { items: rows, atomic: true } })
     setBusy(false)
-    if (error) {
+    if (!res.ok) {
       showToast('등록하지 못했어요. 다시 시도해 주세요', 'error')
       return
     }

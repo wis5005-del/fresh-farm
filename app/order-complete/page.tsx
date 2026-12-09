@@ -49,15 +49,11 @@ function OrderCompleteContent() {
     }
 
     const supabase = createClient()
-    supabase
-      .from('orders')
-      .select(`*, order_items(*)`)
-      .eq('id', orderId)
-      .single()
-      .then(({ data }) => {
-        setOrder(data)
-        setLoading(false)
-      })
+    // 주문 영수증: 연락처는 가려서 돌려주는 DB 함수
+    supabase.rpc('order_receipt', { p_order_id: orderId }).then(({ data }) => {
+      setOrder(data ?? null)
+      setLoading(false)
+    })
   }, [orderId])
 
   if (loading) {

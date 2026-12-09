@@ -1,13 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { createClient } from '@/lib/supabase'
 import { todayKST } from '@/lib/kst'
 import { shortDate, won } from '@/lib/admin-ui'
 import {
   daysBetween,
-  fetchDaily,
-  fetchMissing,
+  fetchSales,
   rangeFor,
   totalsOf,
   weekdayStats,
@@ -68,15 +66,14 @@ function Sales() {
 
   const load = useCallback(
     async (from: string, to: string, id: string) => {
-      const supabase = createClient()
-      const [rows, missing] = await Promise.all([fetchDaily(supabase, from, to), fetchMissing(supabase, from, to)])
-      if (!rows) {
+      const r = await fetchSales(from, to)
+      if (!r) {
         showToast('매출을 불러오지 못했어요', 'error')
         setData({ id, rows: [], missing: [] })
         return
       }
       setDayLimit(14)
-      setData({ id, rows, missing: missing ?? [] })
+      setData({ id, rows: r.rows, missing: r.missing })
     },
     [showToast]
   )

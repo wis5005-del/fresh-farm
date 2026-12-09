@@ -21,7 +21,7 @@ import { parsePublishAt, todayKST } from '@/lib/kst'
  * image(base64) 또는 image_url(문자열, null이면 사진 삭제)
  */
 export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/products/[id]'>) {
-  const denied = requireAdmin(request)
+  const denied = await requireAdmin(request)
   if (denied) return denied
   const { id } = await ctx.params
 
@@ -64,12 +64,32 @@ export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/prod
     const b64 = str(fields.image ?? fields.image_base64)
     if (file || b64) patch.image_url = await uploadImage(supabase, { file, base64: b64, mime: str(fields.image_type) }, 'products')
 
-    if (Object.keys(patch).length === 0) return fail(400, 'nothing to update')
+    if (Object.keys(patch).length === 0) {
+      if (str(fields.apply_to_orders)) {
+        const { data: cur } = await supabase.from('products').select('cost_price').eq('id', id).maybeSingle()
+        if (cur) patch.cost_price = cur.cost_price
+      }
+      if (Object.keys(patch).length === 0) return fail(400, 'nothing to update')
+    }
 
     const { data, error } = await supabase.from('products').update(patch).eq('id', id).select('*').maybeSingle()
     if (error) return fail(500, error.message)
     if (!data) return fail(404, 'product not found')
-    return json({ product: data })
+
+    // apply_to_orders: "missing"(매입가 빈 주문 항목만 채움) | "all"(이 상품의 모든 주문 항목 덮어씀)
+    const apply = str(fields.apply_to_orders)
+    let applied: number | undefined
+    if (apply === 'missing' || apply === 'all') {
+      const r = await supabase.rpc('apply_product_cost_to_orders', {
+        p_product_id: id,
+        p_cost_price: data.cost_price ?? null,
+        p_tax_type: data.tax_type ?? null,
+        p_only_missing: apply === 'missing',
+      })
+      if (r.error) return json({ product: data, apply_error: r.error.message })
+      applied = Number(r.data) || 0
+    }
+    return json({ product: data, ...(applied !== undefined ? { applied_order_items: applied } : {}) })
   } catch (e) {
     return fail(400, errorMessage(e))
   }
@@ -77,7 +97,7 @@ export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/prod
 
 /** DELETE /api/admin/products/:id  (주문에 쓰인 상품은 삭제 대신 is_active=false 권장) */
 export async function DELETE(request: Request, ctx: RouteContext<'/api/admin/products/[id]'>) {
-  const denied = requireAdmin(request)
+  const denied = await requireAdmin(request)
   if (denied) return denied
   const { id } = await ctx.params
 
