@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useState, useEffect, Suspense } from 'react'
 import { createClient } from '@/lib/supabase'
 import type { Product } from '@/types'
-import { placeOrder } from '@/lib/orders'
+import { checkoutKey, placeOrder } from '@/lib/orders'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { PageHeader } from '@/components/PageHeader'
 import { ProductImage } from '@/components/ProductImage'
@@ -57,12 +57,14 @@ function OrderForm() {
       return
     }
 
+    const items = [{ product_id: product.id, quantity }]
     const res = await placeOrder(createClient(), {
       name,
       phone,
-      items: [{ product_id: product.id, quantity }],
+      items,
       pickupTime,
       memo,
+      idempotencyKey: checkoutKey(items, phone),
     })
     if (!res.ok) {
       showToast(res.message, 'error')

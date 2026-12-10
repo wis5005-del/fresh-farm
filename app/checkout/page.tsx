@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
-import { placeOrder } from '@/lib/orders'
+import { checkoutKey, placeOrder } from '@/lib/orders'
 import { useRouter } from 'next/navigation'
 import { PageHeader } from '@/components/PageHeader'
 import { ProductImage } from '@/components/ProductImage'
@@ -46,12 +46,14 @@ export default function CheckoutPage() {
     const pickupTime = formData.get('pickupTime') as string
     const memo = formData.get('memo') as string
 
+    const items = cart.map((item) => ({ product_id: item.id, quantity: item.quantity }))
     const res = await placeOrder(createClient(), {
       name,
       phone,
-      items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity })),
+      items,
       pickupTime,
       memo,
+      idempotencyKey: checkoutKey(items, phone),
     })
     if (!res.ok) {
       showToast(res.message, 'error')
