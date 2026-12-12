@@ -9,6 +9,7 @@ import { AdminShell, useAdminToast } from '@/components/admin/AdminShell'
 import { Sheet } from '@/components/admin/Sheet'
 import { CostTaxFields } from '@/components/admin/CostFields'
 import { AliasField } from '@/components/admin/AliasField'
+import { BarcodeField } from '@/components/admin/BarcodeField'
 import { DetailFields, copyDetails, detailsFrom, detailsPayload, emptyDetails, type DetailDraft } from '@/components/admin/DetailFields'
 import { ProductImage } from '@/components/ProductImage'
 import { CalendarIcon, CheckIcon, ChevronRightIcon, ClockOutlineIcon, ImageIcon, PlusIcon, SearchIcon } from '@/components/Icons'
@@ -31,6 +32,7 @@ type TemplateDraft = {
   tax_type: TaxType
   image_url: string
   aliases: string[]
+  barcode: string
   details: DetailDraft
 }
 type ImportRow = {
@@ -45,7 +47,17 @@ type ImportRow = {
   tax: TaxType
   sort_order: number | null
   aliases: string[]
+  barcode: string | null
   details: ReturnType<typeof copyDetails>
+}
+
+/** 여러 상품 등록 실패 메시지 */
+function registerErrorText(error: string) {
+  if (error.startsWith('barcode_conflict')) {
+    const name = error.split(':').slice(1).join(':').trim()
+    return `같은 판매일에 같은 바코드 상품이 있어요${name ? ` (${name})` : ''}`
+  }
+  return '등록하지 못했어요. 다시 시도해 주세요'
 }
 
 export default function LibraryPage() {
@@ -196,6 +208,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
         cost_price: picked[t.id].cost === '' ? null : toInt(picked[t.id].cost),
         tax_type: picked[t.id].tax,
         aliases: t.aliases ?? [],
+        barcode: t.barcode ?? null,
         sale_date: date,
         is_active: true,
         publish_at: publishAt,
@@ -203,7 +216,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
     const res = await adminApi('/api/admin/products', { method: 'POST', body: { items: rows, atomic: true } })
     setBusy(false)
     if (!res.ok) {
-      showToast('등록하지 못했어요. 다시 시도해 주세요', 'error')
+      showToast(registerErrorText(res.error), 'error')
       return
     }
     setPicked({})
@@ -213,7 +226,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
 
   // ───────── 라이브러리 상품 추가·수정 ─────────
   const openNewTemplate = () =>
-    setDraft({ name: '', description: '', default_price: '', default_stock: '', cost_price: '', tax_type: 'taxable', image_url: '', aliases: [], details: emptyDetails() })
+    setDraft({ name: '', description: '', default_price: '', default_stock: '', cost_price: '', tax_type: 'taxable', image_url: '', aliases: [], barcode: '', details: emptyDetails() })
   const openEditTemplate = (t: ProductTemplate) =>
     setDraft({
       id: t.id,
@@ -225,6 +238,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       tax_type: t.tax_type === 'exempt' ? 'exempt' : 'taxable',
       image_url: t.image_url || '',
       aliases: t.aliases ?? [],
+      barcode: t.barcode ?? '',
       details: detailsFrom(t),
     })
 
@@ -261,6 +275,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       cost_price: draft.cost_price === '' ? null : Number(draft.cost_price),
       tax_type: draft.tax_type,
       aliases: draft.aliases,
+      barcode: draft.barcode.trim() || null,
       ...detailsPayload(draft.details),
     }
     const res = draft.id
@@ -268,7 +283,14 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       : await adminApi('/api/admin/templates', { method: 'POST', body: row })
     setBusy(false)
     if (!res.ok) {
-      showToast(isMissingTable({ message: res.error }) ? 'product_templates 테이블이 아직 없어요' : '저장하지 못했어요', 'error')
+      showToast(
+        isMissingTable({ message: res.error })
+          ? 'product_templates 테이블이 아직 없어요'
+          : res.error.startsWith('barcode must')
+            ? '바코드는 영문·숫자로만 입력해 주세요'
+            : '저장하지 못했어요',
+        'error'
+      )
       return
     }
     setDraft(null)
@@ -324,6 +346,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
         tax: p.tax_type === 'exempt' ? 'exempt' : 'taxable',
         sort_order: p.sort_order ?? null,
         aliases: p.aliases ?? [],
+        barcode: p.barcode ?? null,
         details: copyDetails(p),
       })),
     })
@@ -348,6 +371,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
       cost_price: r.cost === '' ? null : toInt(r.cost),
       tax_type: r.tax,
       aliases: r.aliases,
+      barcode: r.barcode,
       sale_date: date,
       is_active: true,
       publish_at: publishAt,
@@ -357,7 +381,7 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
     const res = await adminApi('/api/admin/products', { method: 'POST', body: { items: rows, atomic: true } })
     setBusy(false)
     if (!res.ok) {
-      showToast('등록하지 못했어요. 다시 시도해 주세요', 'error')
+      showToast(registerErrorText(res.error), 'error')
       return
     }
     setImportSheet(null)
@@ -574,6 +598,12 @@ function Library({ onBar }: { onBar: (v: boolean) => void }) {
               <input id="t-name" className="field" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="예) 제주 감귤 3kg" required />
             </div>
             <AliasField id="t-alias" value={draft.aliases} onChange={(v) => setDraft({ ...draft, aliases: v })} />
+            <BarcodeField
+              id="t-barcode"
+              value={draft.barcode}
+              onChange={(v) => setDraft({ ...draft, barcode: v })}
+              hint="스캐너로 찍거나 숫자를 입력하세요. 이 상품을 올리면 바코드도 함께 들어가요."
+            />
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="field-label" htmlFor="t-price">

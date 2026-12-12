@@ -10,6 +10,7 @@ import {
   taxType,
   uploadImage,
   readDetails,
+  barcodeValue,
 } from '@/lib/admin-api'
 import { normalizeList } from '@/lib/kakao/server'
 
@@ -35,6 +36,8 @@ export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/temp
     const tax = taxType(fields.tax_type)
     if (tax !== undefined) patch.tax_type = tax
     if (fields.aliases !== undefined) patch.aliases = normalizeList(fields.aliases)
+    const code = barcodeValue(fields.barcode)
+    if (code !== undefined) patch.barcode = code
     if (fields.image_url !== undefined) patch.image_url = str(fields.image_url) ?? null
     Object.assign(patch, readDetails(fields, null, true))
     const b64 = str(fields.image ?? fields.image_base64)

@@ -13,6 +13,8 @@ import {
   uploadImage,
   writeMode,
   readDetails,
+  barcodeValue,
+  barcodeConflict,
 } from '@/lib/admin-api'
 import { isISODate, parsePublishAt, todayKST } from '@/lib/kst'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -117,7 +119,10 @@ async function prepareOne(supabase: SupabaseClient, fields: Record<string, unkno
   const aliases = fields.aliases === undefined ? normalizeList(template?.aliases ?? []) : normalizeList(fields.aliases)
 
   const saleDate = date(fields.sale_date) ?? todayKST()
+  // 바코드: 보내면 그 값(빈 값 = 없음), 아니면 라이브러리 상품의 바코드
+  const code = fields.barcode === undefined ? ((template?.barcode as string | null | undefined) ?? null) : barcodeValue(fields.barcode)
   const row: Record<string, unknown> = {
+    barcode: code ?? null,
     name,
     description,
     price,
@@ -146,6 +151,7 @@ async function prepareOne(supabase: SupabaseClient, fields: Record<string, unkno
         cost_price: costPrice,
         tax_type: tax,
         aliases,
+        barcode: code ?? null,
         ...readDetails(fields, template),
       }
     : null
@@ -154,6 +160,8 @@ async function prepareOne(supabase: SupabaseClient, fields: Record<string, unkno
 
 async function createOne(supabase: SupabaseClient, fields: Record<string, unknown>, file: File | null): Promise<Created> {
   const { row, tpl: tplRow } = await prepareOne(supabase, fields, file)
+  const dup = await barcodeConflict(supabase, row.barcode as string | null, row.sale_date as string)
+  if (dup) throw new Error(`barcode_conflict: ${dup}`)
   const { data: product, error } = await supabase.from('products').insert(row).select('*').single()
   if (error) throw new Error(`product insert failed: ${error.message}`)
 
@@ -168,7 +176,7 @@ async function createOne(supabase: SupabaseClient, fields: Record<string, unknow
 
 /**
  * POST /api/admin/products
- * 단건: { name, price, stock, cost_price?(원, 1개당 매입가), tax_type?('taxable'=과세(기본) | 'exempt'=면세), sale_date?, publish_at?(ISO | "HH:MM" KST | null=바로 공개), description?, image?(base64), image_url?, template_id?, save_as_template? }
+ * 단건: { name, price, stock, barcode?(빈 값 = 없음, 같은 판매일에 중복이면 409), cost_price?(원, 1개당 매입가), tax_type?('taxable'=과세(기본) | 'exempt'=면세), sale_date?, publish_at?(ISO | "HH:MM" KST | null=바로 공개), description?, image?(base64), image_url?, template_id?, save_as_template? }
  * 여러 건: { items: [ ...위와 같은 객체 ], atomic? }  (기본은 항목별 처리·결과, atomic: true면 전부 성공하거나 전부 실패)
  * multipart/form-data도 됩니다(파일 필드 이름: image).
  */
@@ -202,10 +210,16 @@ export async function POST(request: Request) {
           if (!item || typeof item !== 'object') throw new Error('item must be an object')
           const { row, tpl } = await prepareOne(supabase, item as Record<string, unknown>, null)
           if (tpl) throw new Error('save_as_template is not supported with atomic')
+          const code = row.barcode as string | null
+          const dup =
+            (code && rows.find((x) => x.barcode === code && x.sale_date === row.sale_date)?.name) ||
+            (await barcodeConflict(supabase, code, row.sale_date as string))
+          if (dup) throw new Error(`barcode_conflict: ${dup}`)
           rows.push(row)
         }
       } catch (e) {
-        return fail(400, errorMessage(e))
+        const msg = errorMessage(e)
+        return fail(msg.startsWith('barcode_conflict') ? 409 : 400, msg)
       }
       const { data, error } = await supabase.from('products').insert(rows).select('*')
       if (error) return fail(500, `product insert failed: ${error.message}`)
@@ -232,6 +246,7 @@ export async function POST(request: Request) {
     return json(result, 201)
   } catch (e) {
     const msg = errorMessage(e)
-    return fail(/insert failed|upload failed|lookup failed|template save failed/.test(msg) ? 500 : 400, msg)
+    if (msg.startsWith('barcode_conflict')) return fail(409, msg)
+    return fail(/insert failed|upload failed|lookup failed|template save failed|check failed/.test(msg) ? 500 : 400, msg)
   }
 }

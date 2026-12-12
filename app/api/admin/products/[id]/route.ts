@@ -12,13 +12,15 @@ import {
   taxType,
   uploadImage,
   readDetails,
+  barcodeValue,
+  barcodeConflict,
 } from '@/lib/admin-api'
 import { parsePublishAt, todayKST } from '@/lib/kst'
 import { normalizeList } from '@/lib/kakao/server'
 
 /**
  * PATCH /api/admin/products/:id
- * 바꿀 필드만 보내세요: name, description, price, stock, cost_price(원, null=지우기), tax_type('taxable'|'exempt'), is_active, sale_date, sort_order,
+ * 바꿀 필드만 보내세요: barcode(빈 값/null = 지우기, 같은 판매일 중복이면 409), name, description, price, stock, cost_price(원, null=지우기), tax_type('taxable'|'exempt'), is_active, sale_date, sort_order,
  * publish_at(ISO | "HH:MM" KST | null 또는 "now" = 바로 공개로 되돌리기),
  * image(base64) 또는 image_url(문자열, null이면 사진 삭제)
  */
@@ -66,6 +68,16 @@ export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/prod
       patch.publish_at = parsePublishAt(fields.publish_at, base ?? todayKST())
     }
     if (fields.aliases !== undefined) patch.aliases = normalizeList(fields.aliases)
+    const code = barcodeValue(fields.barcode)
+    if (code !== undefined) patch.barcode = code
+    // 바코드나 판매일이 바뀌면 같은 날 같은 바코드가 있는지 확인
+    if (code !== null && (code !== undefined || saleDate !== undefined)) {
+      const { data: cur, error: curErr } = await supabase.from('products').select('sale_date, barcode').eq('id', id).maybeSingle()
+      if (curErr) return fail(500, curErr.message)
+      if (!cur) return fail(404, 'product not found')
+      const dup = await barcodeConflict(supabase, code ?? (cur.barcode as string | null), saleDate ?? (cur.sale_date as string | null), id)
+      if (dup) return fail(409, `barcode_conflict: ${dup}`)
+    }
     if (fields.image_url !== undefined) patch.image_url = str(fields.image_url) ?? null
     const b64 = str(fields.image ?? fields.image_base64)
     if (file || b64) patch.image_url = await uploadImage(supabase, { file, base64: b64, mime: str(fields.image_type) }, 'products')

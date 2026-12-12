@@ -9,6 +9,7 @@ import { AdminShell, useAdminToast } from '@/components/admin/AdminShell'
 import { Sheet } from '@/components/admin/Sheet'
 import { CostTaxFields } from '@/components/admin/CostFields'
 import { AliasField } from '@/components/admin/AliasField'
+import { BarcodeField } from '@/components/admin/BarcodeField'
 import { DetailFields, detailsFrom, detailsPayload, emptyDetails, type DetailDraft } from '@/components/admin/DetailFields'
 import { ProductImage } from '@/components/ProductImage'
 import { BackIcon, CalendarIcon, ChevronRightIcon, ImageIcon, PlusIcon } from '@/components/Icons'
@@ -40,7 +41,24 @@ type Draft = {
   saveTemplate: boolean
   aliases: string[]
   today_only: boolean
+  barcode: string
   details: DetailDraft
+}
+
+/** 바코드 입력값 정리: 제어문자·앞뒤 공백 제거 */
+function cleanBarcode(v: string) {
+  return v.replace(/[\u0000-\u001F\u007F]/g, '').trim()
+}
+const BARCODE_RE = /^[0-9A-Za-z._-]{1,64}$/
+
+/** 저장 실패 메시지 (서버 오류 코드 → 한국어) */
+function saveErrorText(error: string) {
+  if (error.startsWith('barcode_conflict')) {
+    const name = error.split(':').slice(1).join(':').trim()
+    return `같은 판매일에 같은 바코드 상품이 있어요${name ? ` (${name})` : ''}`
+  }
+  if (error.startsWith('barcode must')) return '바코드는 영문·숫자로만 입력해 주세요'
+  return '저장하지 못했어요. 다시 시도해 주세요'
 }
 
 export default function ProductsPage() {
@@ -124,6 +142,7 @@ function Products() {
       saveTemplate: false,
       aliases: [],
       today_only: false,
+      barcode: '',
       details: emptyDetails(),
     })
   }
@@ -148,6 +167,7 @@ function Products() {
       saveTemplate: false,
       aliases: p.aliases ?? [],
       today_only: !!p.today_only,
+      barcode: p.barcode ?? '',
       details: detailsFrom(p),
     })
   }
@@ -181,6 +201,11 @@ function Products() {
     const price = toInt(draft.price)
     const stock = toInt(draft.stock)
     if (!draft.name.trim() || Number.isNaN(price) || Number.isNaN(stock)) return
+    const barcode = cleanBarcode(draft.barcode)
+    if (barcode && !BARCODE_RE.test(barcode)) {
+      showToast('바코드는 영문·숫자로만 입력해 주세요', 'error')
+      return
+    }
     setBusy(true)
     const row = {
       name: draft.name.trim(),
@@ -195,6 +220,7 @@ function Products() {
       publish_at: publishAt,
       aliases: draft.aliases,
       today_only: draft.today_only,
+      barcode: barcode || null,
       ...detailsPayload(draft.details),
     }
     const changed = draft.id !== undefined && (draft.cost !== draft.origCost || draft.tax !== draft.origTax)
@@ -208,7 +234,7 @@ function Products() {
       : await adminApi('/api/admin/products', { method: 'POST', body: row })
     if (!res.ok) {
       setBusy(false)
-      showToast('저장하지 못했어요. 다시 시도해 주세요', 'error')
+      showToast(saveErrorText(res.error), 'error')
       return
     }
     let note = draft.id ? '수정했어요' : '등록했어요'
@@ -228,6 +254,7 @@ function Products() {
           cost_price: row.cost_price,
           tax_type: row.tax_type,
           aliases: row.aliases,
+          barcode: row.barcode,
           ...detailsPayload(draft.details),
         },
       })
@@ -263,6 +290,7 @@ function Products() {
         cost_price: draft.cost === '' ? null : Number(draft.cost),
         tax_type: draft.tax,
         aliases: draft.aliases,
+        barcode: cleanBarcode(draft.barcode) || null,
         ...detailsPayload(draft.details),
       },
     })
@@ -449,6 +477,7 @@ function Products() {
               <input id="p-name" className="field" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} required />
             </div>
             <AliasField id="p-alias" value={draft.aliases} onChange={(v) => setDraft({ ...draft, aliases: v })} />
+            <BarcodeField id="p-barcode" value={draft.barcode} onChange={(v) => setDraft({ ...draft, barcode: v })} />
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="field-label" htmlFor="p-price">

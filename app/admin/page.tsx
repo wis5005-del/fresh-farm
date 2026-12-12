@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { adminApi } from '@/lib/admin-client'
 import { publishLabel, todayKST } from '@/lib/kst'
 import { shortDate, won } from '@/lib/admin-ui'
-import type { OrderItem } from '@/types'
+import type { OrderItem, PaymentMethod, PaymentStatus } from '@/types'
 import { fetchSales, totalsOf, type MissingCost, type Totals } from '@/lib/sales'
 import { AdminShell, adminLogout, useAdminToast } from '@/components/admin/AdminShell'
 import { MoreMenu } from '@/components/admin/MoreMenu'
@@ -22,7 +22,32 @@ type OrderRow = {
   created_at: string
   channel?: string | null
   pickup_code?: string | null
+  payment_status?: PaymentStatus | null
+  payment_method?: PaymentMethod | null
+  paid_at?: string | null
   order_items?: OrderItem[]
+}
+
+const PAY_METHODS: { key: PaymentMethod; label: string }[] = [
+  { key: 'card', label: '카드' },
+  { key: 'cash', label: '현금' },
+  { key: 'transfer', label: '계좌이체' },
+]
+const PAY_METHOD_LABEL: Record<string, string> = { card: '카드', cash: '현금', transfer: '계좌이체', other: '기타' }
+
+function paymentBadge(o: OrderRow): { label: string; tone: string } {
+  const s = o.payment_status ?? 'unpaid'
+  if (s === 'paid') {
+    const m = o.payment_method ? PAY_METHOD_LABEL[o.payment_method] : ''
+    return { label: m ? `결제완료 · ${m}` : '결제완료', tone: 'bg-accent-soft text-accent' }
+  }
+  if (s === 'refunded') return { label: '환불', tone: 'bg-fill text-text-3' }
+  return { label: '미결제', tone: 'bg-amber-50 text-amber-700 shadow-[inset_0_0_0_1px_rgba(180,83,9,0.18)]' }
+}
+
+function hhmm(iso: string) {
+  const d = new Date(iso)
+  return d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Seoul' })
 }
 
 const STATUS: Record<string, { label: string; tone: string; next?: { to: string; label: string } }> = {
@@ -69,6 +94,8 @@ function Dashboard() {
   const [sales, setSales] = useState<{ totals: Totals; missing: MissingCost[] } | null>(null)
   const [salesError, setSalesError] = useState(false)
   const [kakaoReview, setKakaoReview] = useState<number | null>(null)
+  const [payMethod, setPayMethod] = useState<Record<string, PaymentMethod>>({})
+  const [payBusy, setPayBusy] = useState<string | null>(null)
 
   // 오늘 매출·매입·이익은 DB에서 한국 시간 기준으로 집계 (취소 주문 제외)
   const loadSales = useCallback(async (t: string) => {
@@ -119,6 +146,34 @@ function Dashboard() {
     showToast(`${STATUS[status]?.label ?? status}(으)로 바꿨어요`)
     // 취소 ↔ 다른 상태로 바뀌면 오늘 매출이 달라지므로 다시 집계
     if (today) loadSales(today)
+  }
+
+  async function setPayment(id: string, next: 'paid' | 'unpaid') {
+    if (payBusy) return
+    const method = payMethod[id] ?? 'card'
+    const prev = orders
+    setPayBusy(id)
+    setOrders((list) =>
+      list.map((o) =>
+        o.id === id
+          ? next === 'paid'
+            ? { ...o, payment_status: 'paid', payment_method: method, paid_at: new Date().toISOString() }
+            : { ...o, payment_status: 'unpaid', payment_method: null, paid_at: null }
+          : o
+      )
+    )
+    const r = await adminApi<{ order: Pick<OrderRow, 'id' | 'payment_status' | 'payment_method' | 'paid_at'> }>(`/api/admin/orders/${id}`, {
+      method: 'PATCH',
+      body: next === 'paid' ? { payment_status: 'paid', payment_method: method } : { payment_status: 'unpaid' },
+    })
+    setPayBusy(null)
+    if (!r.ok) {
+      setOrders(prev)
+      showToast('결제 상태를 바꾸지 못했어요', 'error')
+      return
+    }
+    setOrders((list) => list.map((o) => (o.id === id ? { ...o, ...r.data.order } : o)))
+    showToast(next === 'paid' ? `${PAY_METHOD_LABEL[method]} 결제완료로 표시했어요` : '미결제로 되돌렸어요')
   }
 
   const counts = useMemo(
@@ -219,6 +274,10 @@ function Dashboard() {
                 ? `${first.product_name} ${first.quantity}개${items.length > 1 ? ` 외 ${items.length - 1}건` : ''}`
                 : '상품 정보 없음'
               const expanded = open === o.id
+              const pay = paymentBadge(o)
+              const paid = o.payment_status === 'paid'
+              const method = payMethod[o.id] ?? 'card'
+              const showPay = paid || o.status !== 'cancelled'
               return (
                 <li key={o.id} className="card overflow-hidden">
                   <button
@@ -235,6 +294,12 @@ function Dashboard() {
                             <span className="ml-2 align-middle inline-block h-6 px-2 rounded-full text-micro leading-6 font-semibold bg-fill text-text-2 num">카톡{o.pickup_code ? ' ' + o.pickup_code : ''}</span>
                           )}
                           <span className={`ml-2 align-middle inline-block h-6 px-2.5 rounded-full text-micro leading-6 font-semibold ${st.tone}`}>{st.label}</span>
+                          <span
+                            className={`ml-1.5 align-middle inline-block h-6 px-2.5 rounded-full text-micro leading-6 font-semibold ${pay.tone}`}
+                            data-testid="payment-badge"
+                          >
+                            {pay.label}
+                          </span>
                         </p>
                         <p className="mt-0.5 text-caption text-text-3 truncate">{summary}</p>
                       </div>
@@ -296,6 +361,55 @@ function Dashboard() {
                           ))}
                         </select>
                       </label>
+                    </div>
+                  )}
+
+                  {showPay && (
+                    <div className="px-4 pb-3" data-testid="payment-row">
+                      {paid ? (
+                        <div className="flex items-center justify-between gap-3 h-11 px-3 rounded-xl bg-fill">
+                          <span className="text-caption font-medium text-text-2 num">
+                            {o.payment_method ? PAY_METHOD_LABEL[o.payment_method] : ''} 결제완료
+                            {o.paid_at ? <span className="ml-1.5 text-text-3">{hhmm(o.paid_at)}</span> : null}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setPayment(o.id, 'unpaid')}
+                            disabled={payBusy === o.id}
+                            className="h-9 px-3 rounded-lg text-caption font-semibold text-text-3 disabled:opacity-50"
+                          >
+                            미결제로 되돌리기
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <div className="flex flex-1 h-11 p-1 rounded-xl bg-fill" role="radiogroup" aria-label="결제 수단">
+                            {PAY_METHODS.map((m) => (
+                              <button
+                                key={m.key}
+                                type="button"
+                                role="radio"
+                                aria-checked={method === m.key}
+                                onClick={() => setPayMethod((s) => ({ ...s, [o.id]: m.key }))}
+                                className={`flex-1 rounded-lg text-caption font-semibold transition-colors ${
+                                  method === m.key ? 'bg-surface text-text shadow-[0_1px_2px_rgba(25,31,40,0.08)]' : 'text-text-3'
+                                }`}
+                              >
+                                {m.label}
+                              </button>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setPayment(o.id, 'paid')}
+                            disabled={payBusy === o.id}
+                            className="btn btn-primary !w-auto !h-11 !px-4 text-body shrink-0"
+                            data-testid="mark-paid"
+                          >
+                            결제완료
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
 
