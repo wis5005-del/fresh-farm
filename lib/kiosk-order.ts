@@ -22,11 +22,20 @@ export type PlaceOrderErrorKind =
   | 'product_unavailable' // 없거나 판매 중지
   | 'invalid_quantity' // 수량 1~99 밖
   | 'invalid_input' // invalid_name / invalid_phone / invalid_items (키오스크 설정 문제)
+  | 'idempotency_invalid' // invalid_idempotency_key (중복 방지 키 형식 오류)
+  | 'idempotency_conflict' // idempotency_key_conflict (같은 키를 다른 연락처가 사용)
   | 'network' // 요청이 서버에 닿지 않음 → "다시 시도" 모달
   | 'unknown' // 그 밖의 서버 오류 → "다시 시도" 모달
 
 export type PlaceOrderResult =
-  | { ok: true; orderId: string; orderNumber: string; total: number }
+  | {
+      ok: true
+      orderId: string
+      orderNumber: string
+      total: number
+      /** 같은 키로 다시 보내서 DB가 처음 만든 주문을 돌려준 경우 (새 주문이 아니고 재고도 다시 줄지 않음) */
+      replay: boolean
+    }
   | {
       ok: false
       kind: PlaceOrderErrorKind
@@ -40,6 +49,7 @@ type PlaceOrderRaw = {
   order_id?: string
   order_number?: string
   total_amount?: number | string
+  idempotent_replay?: boolean
 }
 
 const KNOWN: PlaceOrderErrorKind[] = [
@@ -57,6 +67,8 @@ export function parsePlaceOrderError(message: string, items: KioskCartItem[]): P
   const code = m?.[1] ?? ''
   const detail = (m?.[2] ?? '').trim()
 
+  if (code === 'invalid_idempotency_key') return { ok: false, kind: 'idempotency_invalid' }
+  if (code === 'idempotency_key_conflict') return { ok: false, kind: 'idempotency_conflict' }
   if (code === 'invalid_name' || code === 'invalid_phone' || code === 'invalid_items') {
     return { ok: false, kind: 'invalid_input' }
   }
@@ -81,7 +93,21 @@ export function parsePlaceOrderError(message: string, items: KioskCartItem[]): P
   return { ok: false, kind: 'unknown' }
 }
 
-export async function placeKioskOrder(items: KioskCartItem[]): Promise<PlaceOrderResult> {
+// ───────── 결제 시도 키 (중복 주문 방지) ─────────
+// 한 번의 결제 시도마다 kiosk-<uuid> 하나를 만들고, 응답이 끊겨 "다시 시도"를 누르면 같은 키를 다시 보냅니다.
+// DB는 같은 키의 두 번째 요청에 처음 만든 주문을 돌려주므로 주문이 두 번 생기지 않습니다.
+// 허용 형식: ^[A-Za-z0-9_.:-]{1,100}$
+export function newKioskIdempotencyKey(): string {
+  let id: string
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    id = crypto.randomUUID()
+  } else {
+    id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}-${Math.random().toString(36).slice(2, 12)}`
+  }
+  return `kiosk-${id}`
+}
+
+export async function placeKioskOrder(items: KioskCartItem[], idempotencyKey?: string | null): Promise<PlaceOrderResult> {
   try {
     const supabase = createClient()
     const { data, error } = await supabase.rpc('place_order', {
@@ -91,6 +117,7 @@ export async function placeKioskOrder(items: KioskCartItem[]): Promise<PlaceOrde
       p_pickup_time: `지금 ${kstHHMM(new Date().toISOString())}`,
       p_memo: KIOSK_MEMO,
       p_channel: KIOSK_CHANNEL,
+      ...(idempotencyKey ? { p_idempotency_key: idempotencyKey } : {}),
     })
     if (error) {
       console.error(error)
@@ -106,6 +133,7 @@ export async function placeKioskOrder(items: KioskCartItem[]): Promise<PlaceOrde
       orderId: String(raw.order_id),
       orderNumber: String(raw.order_number),
       total: Number(raw.total_amount),
+      replay: raw.idempotent_replay === true,
     }
   } catch (error) {
     console.error(error)

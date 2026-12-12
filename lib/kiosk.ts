@@ -90,6 +90,8 @@ export const KIOSK_MESSAGES = {
   invalidOrder: '주문 정보를 처리하지 못했어요. 직원에게 문의해 주세요',
   notPublished: '아직 판매 전인 상품이 있어요',
   notOnSaleNow: '지금 판매하지 않는 상품이 있어요',
+  idempotencyInvalid: '주문 요청이 올바르지 않아요. 다시 시도해 주세요. 계속 안 되면 직원을 불러 주세요',
+  idempotencyConflict: '이전 주문 요청과 겹쳐서 접수하지 못했어요. 다시 시도해 주세요. 계속 안 되면 직원을 불러 주세요',
 } as const
 
 export function addProductToKioskCart(

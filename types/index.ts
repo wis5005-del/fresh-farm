@@ -42,6 +42,8 @@ export interface Product extends ProductDetails {
   today_only?: boolean
   /** 공개 후기 수 (public_products에서만) */
   review_count?: number
+  /** 상품 바코드 (키오스크 스캔). null = 없음 */
+  barcode?: string | null
   created_at: string
 }
 
@@ -84,8 +86,16 @@ export interface Order {
   /** 카톡 주문 픽업 번호(4자리) */
   pickup_code?: string | null
   sale_date?: string | null
+  /** 결제 상태: unpaid(미결제) | paid(결제완료) | refunded(환불) */
+  payment_status?: PaymentStatus
+  /** 결제 수단: card | cash | transfer | other */
+  payment_method?: PaymentMethod | null
+  paid_at?: string | null
   created_at: string
 }
+
+export type PaymentStatus = 'unpaid' | 'paid' | 'refunded'
+export type PaymentMethod = 'card' | 'cash' | 'transfer' | 'other'
 
 export interface OrderItem {
   id: string
@@ -109,6 +119,8 @@ export interface ProductTemplate extends ProductDetails {
   tax_type?: TaxType
   /** 카톡 주문 별칭 */
   aliases?: string[] | null
+  /** 상품 바코드 (라이브러리에서 올릴 때 판매 상품으로 복사) */
+  barcode?: string | null
   sort_order: number | null
   created_at: string
   updated_at: string

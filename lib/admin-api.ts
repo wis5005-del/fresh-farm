@@ -153,6 +153,34 @@ export function date(v: unknown): string | undefined {
   return s
 }
 
+/**
+ * 바코드: 앞뒤 공백·제어문자 제거, 빈 값은 null. 영문·숫자·. _ - 만 1~64자.
+ * undefined = 보내지 않음(바꾸지 않음)
+ */
+export function barcodeValue(v: unknown): string | null | undefined {
+  if (v === undefined) return undefined
+  if (v === null) return null
+  const s = String(v).replace(/[\u0000-\u001F\u007F]/g, '').trim()
+  if (s === '') return null
+  if (!/^[0-9A-Za-z._-]{1,64}$/.test(s)) throw new Error('barcode must be 1-64 letters, digits, ".", "_" or "-" (no spaces)')
+  return s
+}
+
+/** 같은 판매일에 같은 바코드를 쓰는 다른 상품 이름 (키오스크 스캔이 모호해지지 않도록) */
+export async function barcodeConflict(
+  supabase: SupabaseClient,
+  code: string | null | undefined,
+  saleDate: string | null | undefined,
+  excludeId?: string
+): Promise<string | null> {
+  if (!code || !saleDate) return null
+  let q = supabase.from('products').select('id, name').eq('sale_date', saleDate).eq('barcode', code).limit(1)
+  if (excludeId) q = q.neq('id', excludeId)
+  const { data, error } = await q
+  if (error) throw new Error(`barcode check failed: ${error.message}`)
+  return data && data.length > 0 ? String(data[0].name) : null
+}
+
 // ───────── 이미지 업로드 ─────────
 const EXT: Record<string, string> = {
   'image/jpeg': 'jpg',
