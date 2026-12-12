@@ -1,10 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { PageHeader } from '@/components/PageHeader'
 import { ProductImage } from '@/components/ProductImage'
-import { CheckIcon, InfoIcon, ReceiptIcon } from '@/components/Icons'
+import { CheckIcon, InfoIcon } from '@/components/Icons'
+import { EmptyState } from '@/components/EmptyState'
+import { displayName } from '@/lib/brand'
 
 type LookupItem = { id: string; product_name: string; quantity: number; price: number; image_url: string | null }
 type LookupOrder = {
@@ -99,10 +101,25 @@ export default function OrderLookupPage() {
   const [searched, setSearched] = useState<{ phone: string; at: Date } | null>(null)
   const [error, setError] = useState('')
   const [cancelling, setCancelling] = useState('')
+  const phoneRef = useRef<HTMLInputElement>(null)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const orderRef = useRef<HTMLInputElement>(null)
+  const resultsRef = useRef<HTMLDivElement>(null)
+
+  const phoneDigits = digits(phone)
+  const phoneOk = phoneDigits.length === 11
+  const ready = phoneOk && (mode === 'phone' ? name.trim().length > 0 : orderNumber.trim().length > 0)
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault()
     if (loading) return
+    // 아직 다 입력하지 않았으면 빈 칸으로 안내해요
+    if (!ready) {
+      if (mode === 'number' && !orderNumber.trim()) orderRef.current?.focus()
+      else if (!phoneOk) phoneRef.current?.focus()
+      else nameRef.current?.focus()
+      return
+    }
     setLoading(true)
     setError('')
     const supabase = createClient()
@@ -146,7 +163,15 @@ export default function OrderLookupPage() {
     setOrders((list) => list.map((x) => (x.id === o.id ? { ...x, ...updated } : x)))
   }
 
-  const canSubmit = digits(phone).length >= 9 && (mode === 'phone' ? name.trim().length > 0 : orderNumber.trim().length > 0)
+  function retry() {
+    setSearched(null)
+    setOrders([])
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    phoneRef.current?.focus({ preventScroll: true })
+  }
+
+  const firstOrder = orders[0]
+  const thumbs = orders.flatMap((o) => o.order_items).slice(0, 2)
 
   return (
     <div className="min-h-screen bg-bg">
@@ -185,6 +210,7 @@ export default function OrderLookupPage() {
                 주문번호
               </label>
               <input
+                ref={orderRef}
                 id="lookup-order"
                 value={orderNumber}
                 onChange={(e) => setOrderNumber(e.target.value)}
@@ -200,20 +226,47 @@ export default function OrderLookupPage() {
             <label htmlFor="lookup-phone" className="field-label">
               연락처
             </label>
-            <input
-              id="lookup-phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="01012345678"
-              className="field num"
-              required
-            />
-            <p className="mt-2 flex items-center gap-1.5 text-micro text-text-3">
-              <InfoIcon className="w-3.5 h-3.5 flex-none" />
-              하이픈(-)·공백 없이 입력해도, 다르게 써도 찾아드려요.
+            <div className="relative">
+              <input
+                ref={phoneRef}
+                id="lookup-phone"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel"
+                value={phone}
+                onChange={(e) => setPhone(digits(e.target.value).slice(0, 11))}
+                placeholder="01012345678"
+                maxLength={13}
+                aria-describedby="lookup-phone-help"
+                className={'field num pr-24 ' + (phoneOk ? '!border-accent shadow-[0_0_0_3px_rgba(31,92,63,0.12)]' : '')}
+                required
+              />
+              <span
+                className={'absolute right-4 top-1/2 -translate-y-1/2 text-caption num pointer-events-none inline-flex items-center gap-1 ' + (phoneOk ? 'text-accent font-semibold' : 'text-text-4 font-medium')}
+                aria-hidden="true"
+              >
+                {phoneOk ? (
+                  <>
+                    <CheckIcon className="w-4 h-4" strokeWidth={2.2} />
+                    11자리
+                  </>
+                ) : (
+                  <>{phoneDigits.length}/11</>
+                )}
+              </span>
+            </div>
+            <p id="lookup-phone-help" className={'mt-2 flex items-center gap-1.5 text-caption ' + (phoneOk ? 'text-accent font-medium' : 'text-text-3')} aria-live="polite">
+              {phoneOk ? (
+                <>
+                  <CheckIcon className="w-3.5 h-3.5 flex-none" strokeWidth={2.2} />
+                  번호 확인 완료 · {mode === 'phone' && !name.trim() ? '주문자 이름만 입력하면 돼요' : '바로 조회할 수 있어요'}
+                </>
+              ) : (
+                <>
+                  <InfoIcon className="w-3.5 h-3.5 flex-none" />
+                  주문 시 입력한 휴대폰 번호 11자리 (숫자만 입력돼요)
+                </>
+              )}
             </p>
           </div>
           {mode === 'phone' && (
@@ -222,6 +275,7 @@ export default function OrderLookupPage() {
                 주문자 이름
               </label>
               <input
+                ref={nameRef}
                 id="lookup-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -237,23 +291,75 @@ export default function OrderLookupPage() {
               {error}
             </p>
           )}
-          <button type="submit" disabled={loading || !canSubmit} className="btn btn-primary mt-4">
-            {loading ? '조회 중...' : '조회하기'}
+          <button
+            type="submit"
+            disabled={loading}
+            aria-disabled={!ready}
+            className={
+              'btn w-full h-14 rounded-[14px] text-[17px] mt-4 ' +
+              (ready
+                ? 'bg-accent text-white hover:bg-accent-hover active:bg-accent-press'
+                : 'bg-[var(--mint)] text-accent shadow-[inset_0_0_0_1.5px_var(--accent)] hover:bg-accent-soft')
+            }
+          >
+            {loading ? (
+              '조회 중...'
+            ) : (
+              <>
+                조회하기
+                <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </>
+            )}
           </button>
+
+          {searched && firstOrder && (
+            <button
+              type="button"
+              onClick={() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="relative mt-3.5 w-full text-left bg-[var(--mint)] rounded-[14px] px-4 py-3.5 flex items-center gap-3 shadow-[inset_0_0_0_1px_var(--sage-2)]"
+            >
+              <span className="absolute -top-1.5 left-12 w-3 h-3 rotate-45 bg-[var(--mint)] shadow-[-1px_-1px_0_var(--sage-2)]" aria-hidden="true" />
+              {thumbs.length > 0 && (
+                <span className="flex flex-none">
+                  {thumbs.map((it, i) => (
+                    <ProductImage
+                      key={it.id}
+                      src={it.image_url}
+                      alt=""
+                      name={it.product_name}
+                      className={'w-10 h-10 rounded-[10px] shadow-[0_0_0_2px_var(--mint)] ' + (i > 0 ? '-ml-3' : '')}
+                      iconClassName="w-6 h-6"
+                    />
+                  ))}
+                </span>
+              )}
+              <span className="min-w-0 relative">
+                <span className="block text-[14px] leading-5 font-semibold text-text">
+                  주문 <span className="num">{orders.length}</span>건을 찾았어요
+                </span>
+                <span className="block text-micro text-text-2 num truncate">
+                  {firstOrder.order_number}
+                  {orders.length > 1 ? ` 외 ${orders.length - 1}건` : ''}
+                </span>
+              </span>
+              <span className={'ml-auto flex-none h-[22px] px-[9px] rounded-full text-[11px] leading-[22px] font-semibold ' + (PILL[firstOrder.status]?.tone ?? 'bg-fill text-text-2')}>
+                {PILL[firstOrder.status]?.label ?? firstOrder.status}
+              </span>
+            </button>
+          )}
         </form>
 
         {searched && (
-          <div className="space-y-3">
+          <div ref={resultsRef} className="space-y-3 scroll-mt-20">
             {orders.length === 0 ? (
-              <div className="card py-12 px-6 text-center">
-                <div className="mx-auto w-12 h-12 rounded-full bg-fill grid place-items-center text-text-3">
-                  <ReceiptIcon className="w-6 h-6" strokeWidth={1.5} />
-                </div>
-                <p className="mt-3 text-headline font-semibold">주문 내역이 없습니다</p>
-                <p className="mt-1 text-caption text-text-3">
-                  {mode === 'phone' ? '연락처와 주문자 이름을 다시 확인해 주세요' : '주문번호와 연락처를 다시 확인해 주세요'}
-                </p>
-              </div>
+              <EmptyState
+                kind="orders"
+                title="조회된 주문 내역이 없어요"
+                description={mode === 'phone' ? '주문 시 입력한 전화번호와 이름을 다시 확인해 주세요' : '주문번호와 연락처를 다시 확인해 주세요'}
+                action={{ label: '다시 입력하기', onClick: retry }}
+              />
             ) : (
               <>
                 <p className="px-1 pt-2 text-caption font-semibold text-text-2">
@@ -285,9 +391,9 @@ export default function OrderLookupPage() {
                         <ul className="mt-1">
                           {o.order_items.map((it) => (
                             <li key={it.id} className="flex items-center gap-3 py-2.5">
-                              <ProductImage src={it.image_url} alt="" className="w-14 h-14 rounded-[10px] flex-none" iconClassName="w-5 h-5" />
+                              <ProductImage src={it.image_url} alt="" name={it.product_name} className="w-14 h-14 rounded-[10px] flex-none" iconClassName="w-5 h-5" />
                               <div className="min-w-0">
-                                <p className="text-[14px] leading-5 tracking-[-0.02em] line-clamp-2">{it.product_name}</p>
+                                <p className="text-[14px] leading-5 tracking-[-0.02em] line-clamp-2">{displayName(it.product_name)}</p>
                                 <p className="mt-0.5 text-micro text-text-3 num">
                                   {it.quantity}개 · 개당 {it.price.toLocaleString()}원
                                 </p>

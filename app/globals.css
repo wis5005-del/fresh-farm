@@ -279,3 +279,278 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .sheet-up, .dim-in { animation: none; }
 }
+
+
+/* ───────────────────────────────────────────
+   브랜드 폴리시 레이어 (새싹 심볼 · 사진 폴백 · 시작화면)
+   v3 토큰 위에 얹어요: #F7F7F5 / #191F28 / #1F5C3F / Pretendard
+   ─────────────────────────────────────────── */
+:root {
+  --sage: #edf2ee;
+  --sage-2: #e2ece5;
+  --mint: #eef4f0;
+  --mono2: #9eb5a7;
+}
+
+/* 사진 폴백: 세이지 바탕 + 14px 도트 */
+.ff-dots {
+  background-image: radial-gradient(rgba(31, 92, 63, 0.17) 1px, transparent 1.4px);
+  background-size: 14px 14px;
+  background-position: 7px 7px;
+  box-shadow: inset 0 0 0 1px rgba(31, 92, 63, 0.07);
+}
+.ff-halo {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  margin-top: -8px;
+  border-radius: 999px;
+  background: #f6f9f7;
+  box-shadow: 0 0 0 1px rgba(31, 92, 63, 0.13), 0 0 0 9px rgba(246, 249, 247, 0.55);
+  display: grid;
+  place-items: center;
+  animation: ff-fade 320ms ease-out both;
+}
+.ff-halo-wide {
+  width: 116px;
+  height: 116px;
+  margin-top: -14px;
+  box-shadow: 0 0 0 1px rgba(31, 92, 63, 0.13), 0 0 0 14px rgba(246, 249, 247, 0.55);
+}
+@keyframes ff-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* 에디토리얼 소제목 */
+.ff-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--accent);
+}
+.ff-eyebrow::before {
+  content: "";
+  width: 18px;
+  height: 1.5px;
+  background: var(--accent);
+}
+.ff-kicker {
+  font-size: 10.5px;
+  line-height: 14px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--text-3);
+}
+
+/* ── 시작화면 (B안 · 웜 페이퍼) ── */
+.ff-intro {
+  display: none;
+}
+html[data-intro] body {
+  overflow: hidden;
+}
+html[data-intro] .ff-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  justify-content: center;
+  background: #f7f7f5;
+  color: #191f28;
+  cursor: pointer;
+  transition: transform 450ms cubic-bezier(0.65, 0, 0.35, 1), opacity 450ms ease;
+  /* 스크립트가 멈춰도 화면이 갇히지 않도록 안전장치 */
+  animation: ff-intro-safety 0s linear 7s forwards;
+}
+html[data-intro="leaving"] .ff-intro {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes ff-intro-safety {
+  to { visibility: hidden; pointer-events: none; }
+}
+/* 아래 주문 화면이 살짝 떠오르듯 나타나요 */
+.ff-rise {
+  transition: opacity 500ms ease, transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+html[data-intro="1"] .ff-rise {
+  opacity: 0;
+  transform: translateY(18px);
+}
+
+.ff-intro-inner {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(28px, 7vh, 58px) 24px max(32px, calc(env(safe-area-inset-bottom) + 28px));
+}
+.ff-intro-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.ff-intro-kicker {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  padding-left: 0.3em;
+  color: #4e5968;
+}
+.ff-intro-stage {
+  position: relative;
+  margin-top: clamp(18px, 4vh, 34px);
+}
+.ff-intro-frame {
+  position: relative;
+  width: max(170px, min(270px, 69vw, calc((100dvh - 440px) * 0.7258)));
+  aspect-ratio: 270 / 372;
+  border-radius: 999px 999px 18px 18px;
+  overflow: hidden;
+  background: #ebe8e3;
+  box-shadow: 0 18px 40px rgba(25, 31, 40, 0.12);
+}
+.ff-intro-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ff-intro-frame::after {
+  content: "";
+  position: absolute;
+  inset: 10px;
+  border-radius: 999px 999px 10px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+}
+.ff-intro-tag {
+  position: absolute;
+  left: 50%;
+  bottom: -15px;
+  transform: translateX(-50%);
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1f5c3f;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(25, 31, 40, 0.12);
+}
+.ff-intro-tag i {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #1f5c3f;
+}
+.ff-intro-idx {
+  position: absolute;
+  top: 0;
+  font-size: 10px;
+  line-height: 13px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #8b95a1;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+}
+.ff-intro-idx-l { left: -36px; }
+.ff-intro-idx-r { right: -36px; }
+.ff-intro-copy {
+  margin-top: clamp(30px, 5.5vh, 46px);
+  text-align: center;
+  font-size: clamp(26px, 7.6vw, 30px);
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+.ff-intro-copy em {
+  font-style: normal;
+  color: #1f5c3f;
+}
+.ff-intro-bot {
+  margin-top: auto;
+  width: 100%;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ff-intro-prog {
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background: #e2e4df;
+  overflow: hidden;
+}
+.ff-intro-prog i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: #1f5c3f;
+  border-radius: 2px;
+  transform-origin: left center;
+  animation: ff-prog 2500ms linear both;
+}
+@keyframes ff-prog {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.ff-intro-auto {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: #8b95a1;
+}
+.ff-intro-tap {
+  margin-top: 20px;
+  height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #1f5c3f;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  transition: background-color 160ms ease;
+}
+.ff-intro-tap:hover { background: #194b33; }
+.ff-intro-tap:focus-visible { outline: 2px solid #1f5c3f; outline-offset: 3px; }
+.ff-intro-tap svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (max-height: 640px) {
+  .ff-intro-idx { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-intro] .ff-intro { transition: opacity 200ms ease; }
+  html[data-intro="leaving"] .ff-intro { transform: none; }
+  .ff-rise { transition: opacity 200ms ease; }
+  html[data-intro="1"] .ff-rise { transform: none; }
+  .ff-intro-prog i { animation: none; transform: scaleX(1); opacity: 0.35; }
+  .ff-halo { animation: none; }
+}
+

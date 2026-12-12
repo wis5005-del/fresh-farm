@@ -5,6 +5,7 @@ import type { Product } from '@/types'
 import { ProductImage } from './ProductImage'
 import { ChevronRightIcon, CloseIcon, MinusIcon, PlusIcon, SnowIcon, ThermoIcon } from './Icons'
 import { SHOW_STOCK, STORAGE_LABEL, expiryLabel } from '@/lib/product-info'
+import { CATEGORY_LABEL, displayName, inferCategory } from '@/lib/brand'
 
 /** 보관 배지 (냉장·냉동·실온) */
 export function StorageBadge({ type }: { type: Product['storage_type'] }) {
@@ -67,14 +68,24 @@ export function ProductSheet({
   const expiry = expiryLabel(product.sale_date, product.shelf_life_days)
   const hasInfo = !!(storage || product.origin || product.weight || product.composition || expiry || product.expiry_note)
   const reviews = product.review_count ?? 0
+  const name = displayName(product.name)
+  const category = inferCategory(product.name, product.description)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={product.name}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={name}>
       <button type="button" className="absolute inset-0 bg-dark/50 dim-in" onClick={onClose} aria-label="닫기" tabIndex={-1} />
       <div className="relative w-full max-w-[36rem] max-h-[calc(100dvh-44px)] bg-surface rounded-t-[20px] overflow-hidden flex flex-col sheet-up">
         <div className="overflow-y-auto overscroll-contain">
           <div className="relative">
-            <ProductImage src={product.image_url} alt={product.name} dim={soldOut} className="w-full h-[252px] sm:h-[320px]" iconClassName="w-10 h-10" />
+            <ProductImage
+              src={product.image_url}
+              alt={name}
+              name={product.name}
+              category={category}
+              variant="wide"
+              dim={soldOut}
+              className="w-full aspect-[16/10] max-h-[340px]"
+            />
             <span className="absolute top-2 left-1/2 -ml-[18px] w-9 h-1 rounded-full bg-dark/30" aria-hidden="true" />
             <button
               ref={closeRef}
@@ -98,7 +109,16 @@ export function ProductSheet({
                 )}
               </div>
             )}
-            <h2 className={`${product.storage_type || product.today_only ? 'mt-3' : ''} text-title font-bold tracking-[-0.02em]`}>{product.name}</h2>
+            {category !== 'etc' && (
+              <p className={(product.storage_type || product.today_only ? 'mt-3 ' : '') + 'text-micro font-semibold tracking-[0.06em] text-accent'}>
+                {CATEGORY_LABEL[category].short}
+              </p>
+            )}
+            <h2
+              className={(category !== 'etc' ? 'mt-1 ' : product.storage_type || product.today_only ? 'mt-3 ' : '') + 'text-title font-bold tracking-[-0.02em]'}
+            >
+              {name}
+            </h2>
             <div className="mt-1 flex items-center justify-between gap-3">
               {reviews > 0 ? (
                 <a href={`/reviews?product=${encodeURIComponent(product.name)}`} className="inline-flex items-center gap-0.5 text-caption text-text-3">
@@ -117,7 +137,7 @@ export function ProductSheet({
             </div>
             <p className="mt-2 text-[24px] leading-8 font-bold tracking-[-0.03em] num">
               {product.price.toLocaleString()}
-              <span className="font-semibold">원</span>
+              <small className="ml-px text-[17px] font-semibold">원</small>
             </p>
 
             {hasInfo && (
