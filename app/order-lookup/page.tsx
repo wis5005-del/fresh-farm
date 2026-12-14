@@ -4,9 +4,11 @@ import { useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { PageHeader } from '@/components/PageHeader'
 import { ProductImage } from '@/components/ProductImage'
-import { CheckIcon, InfoIcon } from '@/components/Icons'
+import { CheckIcon, ChevronRightIcon, InfoIcon } from '@/components/Icons'
 import { EmptyState } from '@/components/EmptyState'
 import { displayName } from '@/lib/brand'
+import { dateKST } from '@/lib/kst'
+import { mdKoW, mdSlashW } from '@/lib/pickup'
 
 type LookupItem = { id: string; product_name: string; quantity: number; price: number; image_url: string | null }
 type LookupOrder = {
@@ -17,7 +19,19 @@ type LookupOrder = {
   status: string
   total_amount: number
   created_at: string
+  /** 픽업(수령) 날짜. DB가 주문 픽업 날짜 → 주문 상품 판매일 → 접수일 순으로 채워요 */
+  pickup_date?: string | null
   order_items: LookupItem[]
+}
+type Group = {
+  date: string
+  orders: LookupOrder[]
+  /** 수령할 상품 (취소 주문 제외) */
+  items: (LookupItem & { order_number: string })[]
+  qty: number
+  total: number
+  past: boolean
+  today: boolean
 }
 type Mode = 'phone' | 'number'
 
@@ -62,6 +76,34 @@ function receivedLabel(iso: string, now: Date) {
   const md = d.toLocaleDateString('ko-KR', { ...tz, month: 'numeric', day: 'numeric' }).replace(/\.\s?/g, '/').replace(/\/$/, '')
   const wd = d.toLocaleDateString('ko-KR', { ...tz, weekday: 'short' })
   return `${md}(${wd}) ${time} 접수`
+}
+
+/** 주문의 수령 날짜 (pickup_date가 없던 예전 응답이면 접수일) */
+const pickupOf = (o: LookupOrder) => o.pickup_date || dateKST(new Date(o.created_at))
+
+/** 수령 날짜별로 묶기: 오늘·다가오는 날은 가까운 순, 지난 날짜는 맨 아래(최근 순) */
+function groupByPickup(orders: LookupOrder[], today: string): Group[] {
+  const map = new Map<string, LookupOrder[]>()
+  for (const o of orders) {
+    const d = pickupOf(o)
+    map.set(d, [...(map.get(d) ?? []), o])
+  }
+  const groups: Group[] = [...map.entries()].map(([date, list]) => {
+    const live = list.filter((o) => o.status !== 'cancelled')
+    const items = live.flatMap((o) => o.order_items.map((it) => ({ ...it, order_number: o.order_number })))
+    return {
+      date,
+      orders: [...list].sort((a, b) => b.created_at.localeCompare(a.created_at)),
+      items,
+      qty: items.reduce((s, i) => s + i.quantity, 0),
+      total: live.reduce((s, o) => s + o.total_amount, 0),
+      past: date < today,
+      today: date === today,
+    }
+  })
+  const upcoming = groups.filter((g) => !g.past).sort((a, b) => a.date.localeCompare(b.date))
+  const past = groups.filter((g) => g.past).sort((a, b) => b.date.localeCompare(a.date))
+  return [...upcoming, ...past]
 }
 
 function Steps({ status }: { status: string }) {
@@ -172,6 +214,12 @@ export default function OrderLookupPage() {
 
   const firstOrder = orders[0]
   const thumbs = orders.flatMap((o) => o.order_items).slice(0, 2)
+  const today = searched ? dateKST(searched.at) : ''
+  const groups = searched ? groupByPickup(orders, today) : []
+  // 가장 가까운 수령일: 오늘 이후 + 취소 아님. 없으면 가장 최근 수령일
+  const nextPickup =
+    groups.find((g) => !g.past && g.orders.some((o) => o.status !== 'cancelled'))?.date ?? null
+  const lastPickup = nextPickup ? null : (groups.find((g) => g.past)?.date ?? null)
 
   return (
     <div className="min-h-screen bg-bg">
@@ -343,6 +391,11 @@ export default function OrderLookupPage() {
                   {firstOrder.order_number}
                   {orders.length > 1 ? ` 외 ${orders.length - 1}건` : ''}
                 </span>
+                {(nextPickup || lastPickup) && (
+                  <span className="mt-0.5 block text-micro font-semibold text-accent num truncate">
+                    {nextPickup ? `가장 가까운 수령일 ${mdSlashW(nextPickup)}` : `최근 수령일 ${mdSlashW(lastPickup as string)}`}
+                  </span>
+                )}
               </span>
               <span className={'ml-auto flex-none h-[22px] px-[9px] rounded-full text-[11px] leading-[22px] font-semibold ' + (PILL[firstOrder.status]?.tone ?? 'bg-fill text-text-2')}>
                 {PILL[firstOrder.status]?.label ?? firstOrder.status}
@@ -365,88 +418,118 @@ export default function OrderLookupPage() {
                 <p className="px-1 pt-2 text-caption font-semibold text-text-2">
                   주문 <span className="num">{orders.length}</span>건{' '}
                   <span className="text-text-3 font-medium num">· {prettyPhone(searched.phone)}</span>
+                  <span className="text-text-3 font-medium"> · 수령일별로 모아 보여요</span>
                 </p>
-                {orders.map((o) => {
-                  const pill = PILL[o.status] ?? { label: o.status, tone: 'bg-fill text-text-2' }
-                  const itemCount = o.order_items.reduce((s, i) => s + i.quantity, 0)
-                  return (
-                    <article key={o.id} className="card p-5">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-caption text-text-3 num">{receivedLabel(o.created_at, searched.at)}</p>
-                          <p className="mt-0.5 text-headline font-semibold num">{o.order_number}</p>
-                        </div>
-                        <span className={`shrink-0 h-6 px-2.5 rounded-full text-micro font-semibold inline-flex items-center ${pill.tone}`}>
-                          {pill.label}
-                        </span>
-                      </div>
-
-                      {o.status !== 'cancelled' && <Steps status={o.status} />}
-
-                      <div className="mt-[18px] px-3.5 pt-3 pb-1 rounded-[12px] bg-bg">
-                        <div className="flex justify-between items-center">
-                          <span className="text-caption font-semibold text-text-2">주문 상품</span>
-                          <span className="text-caption text-text-3 num">{itemCount}개</span>
-                        </div>
-                        <ul className="mt-1">
-                          {o.order_items.map((it) => (
-                            <li key={it.id} className="flex items-center gap-3 py-2.5">
-                              <ProductImage src={it.image_url} alt="" name={it.product_name} className="w-14 h-14 rounded-[10px] flex-none" iconClassName="w-5 h-5" />
+                {groups.map((g) => {
+                  const body = (
+                    <>
+                      {g.orders.map((o) => {
+                        const pill = PILL[o.status] ?? { label: o.status, tone: 'bg-fill text-text-2' }
+                        return (
+                          <div key={o.id} className={`px-5 py-4 border-t border-line-soft ${o.status === 'cancelled' ? 'opacity-70' : ''}`}>
+                            <div className="flex items-center justify-between gap-3">
                               <div className="min-w-0">
-                                <p className="text-[14px] leading-5 tracking-[-0.02em] line-clamp-2">{displayName(it.product_name)}</p>
-                                <p className="mt-0.5 text-micro text-text-3 num">
-                                  {it.quantity}개 · 개당 {it.price.toLocaleString()}원
+                                <p className="text-headline font-semibold num">{o.order_number}</p>
+                                <p className="mt-0.5 text-caption text-text-3 num">
+                                  {receivedLabel(o.created_at, searched.at)}
+                                  {o.pickup_time ? ` · 픽업 ${o.pickup_time}` : ''}
                                 </p>
                               </div>
-                              <span className="ml-auto text-[14px] font-bold whitespace-nowrap num">
-                                {(it.price * it.quantity).toLocaleString()}원
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <dl className="mt-3.5 grid gap-2 text-[14px]">
-                        {o.pickup_time && (
-                          <div className="flex justify-between gap-3">
-                            <dt className="text-text-3">픽업 시간</dt>
-                            <dd className="font-medium num">{o.pickup_time}</dd>
+                              <span className={`shrink-0 h-6 px-2.5 rounded-full text-micro font-semibold inline-flex items-center ${pill.tone}`}>{pill.label}</span>
+                            </div>
+                            {o.status !== 'cancelled' && <Steps status={o.status} />}
+                            {o.status === 'cancelled' && <p className="mt-2 text-micro leading-[18px] text-text-3">취소된 주문이에요 · {o.total_amount.toLocaleString()}원</p>}
+                            {(o.status === 'pending' || o.status === 'preparing' || o.status === 'ready') && (
+                              <div className="mt-4">
+                                <button
+                                  type="button"
+                                  onClick={() => cancel(o)}
+                                  disabled={o.status !== 'pending' || cancelling === o.id}
+                                  className={`w-full h-11 rounded-[12px] text-[14px] font-semibold ${
+                                    o.status === 'pending' ? 'bg-surface text-danger shadow-[inset_0_0_0_1px_var(--line)]' : 'bg-fill text-text-4'
+                                  }`}
+                                >
+                                  {cancelling === o.id ? '취소하는 중…' : '주문 취소'}
+                                </button>
+                                <p className="mt-2 text-micro leading-[18px] text-text-3">
+                                  {o.status === 'pending'
+                                    ? '준비가 시작되기 전까지 직접 취소할 수 있어요.'
+                                    : '준비가 시작되어 직접 취소할 수 없어요. 취소가 필요하면 매장에 문의해 주세요.'}
+                                </p>
+                              </div>
+                            )}
                           </div>
-                        )}
-                        <div className="flex justify-between gap-3">
-                          <dt className="text-text-3">{o.status === 'cancelled' ? '취소 금액' : '결제 예정'}</dt>
-                          <dd className="font-bold num">{o.total_amount.toLocaleString()}원</dd>
-                        </div>
-                      </dl>
+                        )
+                      })}
 
-                      {o.status !== 'completed' && (
-                        <div className="mt-[18px] pt-4 border-t border-line-soft">
-                          {o.status === 'cancelled' ? (
-                            <p className="text-micro leading-[18px] text-text-3">취소된 주문이에요.</p>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => cancel(o)}
-                                disabled={o.status !== 'pending' || cancelling === o.id}
-                                className={`w-full h-12 rounded-[12px] text-body font-semibold ${
-                                  o.status === 'pending'
-                                    ? 'bg-surface text-danger shadow-[inset_0_0_0_1px_var(--line)]'
-                                    : 'bg-fill text-text-4'
-                                }`}
-                              >
-                                {cancelling === o.id ? '취소하는 중…' : '주문 취소'}
-                              </button>
-                              <p className="mt-2.5 text-micro leading-[18px] text-text-3">
-                                {o.status === 'pending'
-                                  ? '준비가 시작되기 전까지 직접 취소할 수 있어요.'
-                                  : '준비가 시작되어 직접 취소할 수 없어요. 취소가 필요하면 매장에 문의해 주세요.'}
-                              </p>
-                            </>
-                          )}
+                      {g.items.length > 0 && (
+                        <div className="mx-5 mb-4 px-3.5 pt-3 pb-1 rounded-[12px] bg-bg">
+                          <div className="flex justify-between items-center">
+                            <span className="text-caption font-semibold text-text-2">{g.past ? '수령한 상품' : '수령할 상품'}</span>
+                            <span className="text-caption text-text-3 num">{g.qty}개</span>
+                          </div>
+                          <ul className="mt-1">
+                            {g.items.map((it) => (
+                              <li key={it.id} className="flex items-center gap-3 py-2.5">
+                                <ProductImage src={it.image_url} alt="" name={it.product_name} className="w-14 h-14 rounded-[10px] flex-none" iconClassName="w-5 h-5" />
+                                <div className="min-w-0">
+                                  <p className="text-[14px] leading-5 tracking-[-0.02em] line-clamp-2">{displayName(it.product_name)}</p>
+                                  <p className="mt-0.5 text-micro text-text-3 num">
+                                    {it.quantity}개 · 개당 {it.price.toLocaleString()}원
+                                  </p>
+                                </div>
+                                <span className="ml-auto text-[14px] font-bold whitespace-nowrap num">{(it.price * it.quantity).toLocaleString()}원</span>
+                              </li>
+                            ))}
+                          </ul>
                         </div>
                       )}
-                    </article>
+
+                      <div className="px-5 py-3.5 border-t border-line-soft flex items-center justify-between text-[14px]">
+                        <span className="text-text-3">
+                          수령 상품 <span className="num">{g.qty}</span>개
+                        </span>
+                        <span className="font-bold num">합계 {g.total.toLocaleString()}원</span>
+                      </div>
+                    </>
+                  )
+                  const live = g.orders.filter((o) => o.status !== 'cancelled').length
+                  const title = `${g.today ? '오늘 · ' : ''}${mdKoW(g.date)} 수령`
+                  const sub = `주문 ${g.orders.length}건 · 수령 상품 ${g.qty}개 · 합계 ${g.total.toLocaleString()}원`
+                  const chip = g.today ? (
+                    <span className="flex-none h-6 px-2.5 rounded-full bg-accent text-white text-micro leading-6 font-semibold">오늘 수령</span>
+                  ) : g.past ? (
+                    <span className="flex-none h-6 px-2.5 rounded-full bg-fill text-text-3 text-micro leading-6 font-semibold">지난 수령</span>
+                  ) : (
+                    <span className="flex-none h-6 px-2.5 rounded-full bg-[var(--mint)] text-accent text-micro leading-6 font-semibold">{live > 0 ? '미리 주문' : '취소됨'}</span>
+                  )
+
+                  if (g.past) {
+                    return (
+                      <details key={g.date} className="group card overflow-hidden opacity-70 open:opacity-100 transition-opacity">
+                        <summary className="list-none cursor-pointer px-5 py-4 flex items-center gap-3 [&::-webkit-details-marker]:hidden">
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-headline font-semibold text-text-2 num">{title}</span>
+                            <span className="block mt-0.5 text-caption text-text-3 num truncate">{sub}</span>
+                          </span>
+                          {chip}
+                          <ChevronRightIcon className="w-5 h-5 text-text-4 flex-none transition-transform group-open:rotate-90" />
+                        </summary>
+                        {body}
+                      </details>
+                    )
+                  }
+                  return (
+                    <section key={g.date} className={`card overflow-hidden ${g.today ? 'shadow-[0_0_0_1.5px_var(--accent)]' : ''}`} aria-label={title}>
+                      <div className="px-5 pt-5 pb-4 flex items-start gap-3">
+                        <div className="min-w-0 flex-1">
+                          <h3 className={`text-[17px] leading-6 font-bold tracking-[-0.025em] num ${g.today ? 'text-accent' : 'text-text'}`}>{title}</h3>
+                          <p className="mt-0.5 text-caption text-text-3 num">{sub}</p>
+                        </div>
+                        {chip}
+                      </div>
+                      {body}
+                    </section>
                   )
                 })}
               </>

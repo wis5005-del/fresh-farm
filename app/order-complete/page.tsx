@@ -7,6 +7,8 @@ import { useSearchParams } from 'next/navigation'
 import { BottomBar } from '@/components/BottomBar'
 import { Wordmark } from '@/components/Brand'
 import { CheckIcon, StoreIcon, CardIcon, ClockIcon } from '@/components/Icons'
+import { mdKoLong } from '@/lib/pickup'
+import { todayKST } from '@/lib/kst'
 
 function Header() {
   return (
@@ -47,6 +49,8 @@ type Receipt = {
   status: string
   total_amount: number
   created_at: string
+  /** 픽업 날짜 (YYYY-MM-DD) */
+  pickup_date?: string | null
   order_items: { id: string; product_name: string; quantity: number; price: number }[]
 }
 
@@ -132,6 +136,15 @@ function OrderCompleteContent() {
               <dt className="text-text-3">연락처</dt>
               <dd className="font-medium num">{order.customer_phone}</dd>
             </div>
+            {order.pickup_date && (
+              <div className="flex justify-between gap-4">
+                <dt className="text-text-3">픽업 날짜</dt>
+                <dd className="font-semibold text-accent num">
+                  {order.pickup_date === todayKST() ? '오늘 · ' : ''}
+                  {mdKoLong(order.pickup_date)}
+                </dd>
+              </div>
+            )}
             {order.pickup_time && (
               <div className="flex justify-between gap-4">
                 <dt className="text-text-3">픽업 시간</dt>
