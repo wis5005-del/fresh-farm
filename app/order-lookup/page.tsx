@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { PageHeader } from '@/components/PageHeader'
 import { ProductImage } from '@/components/ProductImage'
-import { CheckIcon, ChevronRightIcon, InfoIcon } from '@/components/Icons'
+import { CalendarIcon, CheckIcon, ChevronRightIcon, InfoIcon } from '@/components/Icons'
 import { EmptyState } from '@/components/EmptyState'
 import { displayName } from '@/lib/brand'
 import { dateKST } from '@/lib/kst'
@@ -383,22 +383,30 @@ export default function OrderLookupPage() {
                   ))}
                 </span>
               )}
-              <span className="min-w-0 relative">
-                <span className="block text-[14px] leading-5 font-semibold text-text">
-                  주문 <span className="num">{orders.length}</span>건을 찾았어요
-                </span>
-                <span className="block text-micro text-text-2 num truncate">
-                  {firstOrder.order_number}
-                  {orders.length > 1 ? ` 외 ${orders.length - 1}건` : ''}
+              <span className="min-w-0 flex-1 relative">
+                <span className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14px] leading-5 font-semibold text-text">
+                      주문 <span className="num">{orders.length}</span>건을 찾았어요
+                    </span>
+                    <span className="block text-micro text-text-2 num truncate">
+                      {firstOrder.order_number}
+                      {orders.length > 1 ? ` 외 ${orders.length - 1}건` : ''}
+                    </span>
+                  </span>
+                  <span className={'flex-none h-[22px] px-[9px] rounded-full text-[11px] leading-[22px] font-semibold ' + (PILL[firstOrder.status]?.tone ?? 'bg-fill text-text-2')}>
+                    {PILL[firstOrder.status]?.label ?? firstOrder.status}
+                  </span>
                 </span>
                 {(nextPickup || lastPickup) && (
-                  <span className="mt-0.5 block text-micro font-semibold text-accent num truncate">
-                    {nextPickup ? `가장 가까운 수령일 ${mdSlashW(nextPickup)}` : `최근 수령일 ${mdSlashW(lastPickup as string)}`}
+                  <span className="mt-2 flex items-center gap-1.5 border-t border-[var(--sage-2)] pt-2 text-micro font-semibold text-accent num break-keep">
+                    <CalendarIcon className="w-3.5 h-3.5 flex-none" />
+                    <span>
+                      {nextPickup ? '가장 가까운 수령일' : '최근 수령일'}{' '}
+                      <span className="whitespace-nowrap">{mdSlashW((nextPickup ?? lastPickup) as string)}</span>
+                    </span>
                   </span>
                 )}
-              </span>
-              <span className={'ml-auto flex-none h-[22px] px-[9px] rounded-full text-[11px] leading-[22px] font-semibold ' + (PILL[firstOrder.status]?.tone ?? 'bg-fill text-text-2')}>
-                {PILL[firstOrder.status]?.label ?? firstOrder.status}
               </span>
             </button>
           )}
