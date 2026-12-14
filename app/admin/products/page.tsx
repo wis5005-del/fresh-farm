@@ -11,7 +11,8 @@ import { CostTaxFields } from '@/components/admin/CostFields'
 import { AliasField } from '@/components/admin/AliasField'
 import { DetailFields, detailsFrom, detailsPayload, emptyDetails, type DetailDraft } from '@/components/admin/DetailFields'
 import { ProductImage } from '@/components/ProductImage'
-import { BackIcon, CalendarIcon, ChevronRightIcon, ImageIcon, PlusIcon } from '@/components/Icons'
+import { BackIcon, CalendarIcon, CheckIcon, ChevronRightIcon, ImageIcon, PlusIcon } from '@/components/Icons'
+import { dayOfMonth, mdSlash, mdSlashW, pickupRange, weekdayShort } from '@/lib/pickup'
 import {
   PUBLISH_NOW,
   PublishControl,
@@ -34,7 +35,12 @@ type Draft = {
   origTax: TaxType
   applyPast: boolean
   image_url: string
+  /** 수정 중인 상품의 원래 판매일 (새 상품은 '') */
   sale_date: string
+  /** 판매(픽업) 날짜 — 여러 날 고르면 날짜마다 상품 행을 하나씩 만들어요 */
+  dates: string[]
+  /** 날짜별 수량 (비우면 기본 수량) */
+  qty: Record<string, string>
   is_active: boolean
   publish: PublishValue
   saveTemplate: boolean
@@ -118,7 +124,9 @@ function Products() {
       origTax: 'taxable',
       applyPast: false,
       image_url: '',
-      sale_date: all ? today : date,
+      sale_date: '',
+      dates: [!all && pickupRange(today || todayKST()).includes(date) ? date : today || todayKST()],
+      qty: {},
       is_active: true,
       publish: PUBLISH_NOW,
       saveTemplate: false,
@@ -143,6 +151,8 @@ function Products() {
       applyPast: p.cost_price == null,
       image_url: p.image_url || '',
       sale_date: p.sale_date || today,
+      dates: [p.sale_date || today],
+      qty: {},
       is_active: p.is_active,
       publish: publishFromISO(p.publish_at),
       saveTemplate: false,
@@ -180,7 +190,12 @@ function Products() {
     }
     const price = toInt(draft.price)
     const stock = toInt(draft.stock)
-    if (!draft.name.trim() || Number.isNaN(price) || Number.isNaN(stock)) return
+    if (!draft.name.trim() || Number.isNaN(price) || Number.isNaN(stock) || draft.dates.length === 0) return
+    const dates = [...draft.dates].sort()
+    const qtyOf = (d: string) => (draft.qty[d] !== undefined && draft.qty[d] !== '' ? toInt(draft.qty[d]) : stock)
+    // 수정: 원래 날짜를 고른 채면 그 행을 그대로 고치고, 빼면 그 행을 첫 날짜로 옮겨요. 나머지 날짜는 새 행으로 만들어요
+    const mainDate = draft.id ? (dates.includes(draft.sale_date) ? draft.sale_date : dates[0]) : dates[0]
+    const extraDates = draft.id ? dates.filter((d) => d !== mainDate) : dates
     setBusy(true)
     const row = {
       name: draft.name.trim(),
@@ -190,7 +205,7 @@ function Products() {
       cost_price: draft.cost === '' ? null : Number(draft.cost),
       tax_type: draft.tax,
       image_url: draft.image_url || null,
-      sale_date: draft.sale_date,
+      sale_date: mainDate,
       is_active: draft.is_active,
       publish_at: publishAt,
       aliases: draft.aliases,
@@ -203,15 +218,35 @@ function Products() {
     const res = draft.id
       ? await adminApi<{ applied_order_items?: number; apply_error?: string }>(`/api/admin/products/${draft.id}`, {
           method: 'PATCH',
-          body: { ...row, ...(applyMode ? { apply_to_orders: applyMode } : {}) },
+          body: { ...row, stock: qtyOf(mainDate), ...(applyMode ? { apply_to_orders: applyMode } : {}) },
         })
-      : await adminApi('/api/admin/products', { method: 'POST', body: row })
+      : await adminApi('/api/admin/products', {
+          method: 'POST',
+          // 날짜마다 상품 행을 하나씩 (전부 성공하거나 전부 실패)
+          body: { items: extraDates.map((d) => ({ ...row, sale_date: d, stock: qtyOf(d) })), atomic: true },
+        })
     if (!res.ok) {
       setBusy(false)
       showToast('저장하지 못했어요. 다시 시도해 주세요', 'error')
       return
     }
-    let note = draft.id ? '수정했어요' : '등록했어요'
+    let extraFailed = false
+    if (draft.id && extraDates.length > 0) {
+      const more = await adminApi('/api/admin/products', {
+        method: 'POST',
+        body: { items: extraDates.map((d) => ({ ...row, sale_date: d, stock: qtyOf(d) })), atomic: true },
+      })
+      extraFailed = !more.ok
+    }
+    let note = draft.id
+      ? extraDates.length > 0
+        ? extraFailed
+          ? '수정했어요 (다른 날짜 추가는 실패했어요)'
+          : `수정했어요 · ${extraDates.map(mdSlash).join(', ')}에도 올렸어요`
+        : '수정했어요'
+      : dates.length > 1
+        ? `${dates.length}개 날짜에 등록했어요`
+        : '등록했어요'
     if (applyMode) {
       const d = res.data as { applied_order_items?: number; apply_error?: string }
       note = d.apply_error ? `${note} (지난 주문 반영은 실패했어요)` : d.applied_order_items ? `${note} · 지난 주문 ${d.applied_order_items}건에도 반영` : note
@@ -297,6 +332,8 @@ function Products() {
     !draft.name.trim() ||
     Number.isNaN(toInt(draft.price)) ||
     Number.isNaN(toInt(draft.stock)) ||
+    draft.dates.length === 0 ||
+    draft.dates.some((d) => draft.qty[d] !== undefined && draft.qty[d] !== '' && Number.isNaN(toInt(draft.qty[d]))) ||
     publishInvalid(draft.publish)
 
   return (
@@ -452,13 +489,13 @@ function Products() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="field-label" htmlFor="p-price">
-                  가격(원)
+                  판매가(원)
                 </label>
                 <input id="p-price" className="field num" inputMode="numeric" value={draft.price} onChange={(e) => setDraft({ ...draft, price: digits(e.target.value) })} required />
               </div>
               <div>
                 <label className="field-label" htmlFor="p-stock">
-                  재고(개)
+                  기본 수량(개)
                 </label>
                 <input id="p-stock" className="field num" inputMode="numeric" value={draft.stock} onChange={(e) => setDraft({ ...draft, stock: digits(e.target.value) })} required />
               </div>
@@ -482,15 +519,10 @@ function Products() {
             )}
 
             <div className="rounded-2xl bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line-soft)]">
-              <PublishControl value={draft.publish} onChange={(v) => setDraft({ ...draft, publish: v })} saleDate={draft.sale_date} label="공개 시간" />
+              <PublishControl value={draft.publish} onChange={(v) => setDraft({ ...draft, publish: v })} saleDate={[...draft.dates].sort()[0] || draft.sale_date || today} label="공개 시간" />
             </div>
 
-            <div>
-              <label className="field-label" htmlFor="p-date">
-                판매일
-              </label>
-              <input id="p-date" type="date" className="field num" value={draft.sale_date} onChange={(e) => e.target.value && setDraft({ ...draft, sale_date: e.target.value })} required />
-            </div>
+            <SaleDatePicker draft={draft} today={today} onChange={(patch) => setDraft({ ...draft, ...patch })} />
 
             <DetailFields key={draft.id || 'new'} idPrefix="p" value={draft.details} onChange={(v) => setDraft({ ...draft, details: v })} />
 
@@ -533,5 +565,106 @@ function Products() {
         </Sheet>
       )}
     </main>
+  )
+}
+
+/** 판매(픽업) 날짜: 오늘~4일 뒤 칩 복수 선택 + 날짜별 수량 */
+function SaleDatePicker({ draft, today, onChange }: { draft: Draft; today: string; onChange: (patch: Partial<Draft>) => void }) {
+  const range = pickupRange(today || todayKST())
+  // 범위 밖(지난 날 등) 상품을 고칠 때는 원래 날짜 칩도 앞에 보여줘요
+  const options = draft.id && draft.sale_date && !range.includes(draft.sale_date) ? [draft.sale_date, ...range] : range
+  const selected = [...draft.dates].sort()
+
+  function toggle(d: string) {
+    const on = draft.dates.includes(d)
+    const dates = on ? draft.dates.filter((x) => x !== d) : [...draft.dates, d]
+    onChange({ dates })
+  }
+
+  return (
+    <div className="rounded-2xl bg-surface p-4 shadow-[inset_0_0_0_1px_var(--line-soft)]">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-body font-semibold text-text">판매(픽업) 날짜</p>
+        <span className={`text-caption font-semibold num ${selected.length ? 'text-accent' : 'text-danger'}`}>
+          {selected.length ? `${selected.length}일 선택` : '날짜를 골라 주세요'}
+        </span>
+      </div>
+      <p className="mt-0.5 text-micro text-text-3">오늘부터 4일 뒤까지 고를 수 있어요 · 여러 날 선택 가능</p>
+
+      <div className={`mt-3 grid gap-2 ${options.length > 5 ? 'grid-cols-6' : 'grid-cols-5'}`} role="group" aria-label="판매 날짜">
+        {options.map((d) => {
+          const on = draft.dates.includes(d)
+          const outside = !range.includes(d)
+          return (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={on}
+              aria-label={`${d === today ? '오늘 ' : ''}${mdSlashW(d)}`}
+              onClick={() => toggle(d)}
+              className={`h-[84px] rounded-[14px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                on ? 'bg-accent-soft text-accent shadow-[inset_0_0_0_1.5px_var(--accent)]' : 'bg-surface text-text shadow-[inset_0_0_0_1px_var(--line)]'
+              }`}
+            >
+              <span className={`text-micro font-semibold ${on ? 'text-accent' : 'text-text-3'}`}>{d === today ? '오늘' : outside ? mdSlash(d).split('/')[0] + '월' : weekdayShort(d)}</span>
+              <span className="text-[20px] leading-6 font-bold num">{dayOfMonth(d)}</span>
+              <span
+                className={`mt-0.5 w-[18px] h-[18px] rounded-full grid place-items-center ${on ? 'bg-accent text-white' : 'shadow-[inset_0_0_0_1.5px_var(--line)]'}`}
+                aria-hidden="true"
+              >
+                {on && <CheckIcon className="w-3 h-3" strokeWidth={2.6} />}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      {selected.length > 0 && (
+        <div className="mt-3 rounded-[12px] bg-bg px-3.5 py-3">
+          <p className="text-micro leading-[18px] text-text-2 break-keep">
+            {draft.id
+              ? '이 상품은 그대로 두고, 새로 고른 날짜에 같은 상품을 하나씩 더 만들어요. 손님은 홈의 날짜 탭에서 그날 상품을 봐요.'
+              : '선택한 날짜마다 상품이 하나씩 만들어져요. 손님은 홈의 날짜 탭에서 그날 상품을 봐요.'}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {selected.map((d) => (
+              <span key={d} className="h-6 px-2 rounded-full bg-surface text-micro leading-6 font-semibold text-accent shadow-[inset_0_0_0_1px_var(--line)] num">
+                {mdSlashW(d)}
+                {d === today ? ' · 오늘' : ''}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {selected.length > 0 && (
+        <div className="mt-4">
+          <div className="flex items-baseline justify-between">
+            <p className="text-caption font-semibold text-text-2">날짜별 수량</p>
+            <p className="text-micro text-text-3">비우면 기본 수량{draft.stock ? ` ${draft.stock}개` : ''}</p>
+          </div>
+          <div className="mt-2 space-y-2">
+            {selected.map((d) => (
+              <label key={d} className="flex items-center gap-3">
+                <span className="w-24 flex-none text-body font-semibold text-text num">
+                  {mdSlash(d)} <span className="text-micro font-medium text-text-3">{weekdayShort(d)}</span>
+                </span>
+                <span className="relative flex-1">
+                  <input
+                    className="field num pr-10"
+                    inputMode="numeric"
+                    aria-label={`${mdSlashW(d)} 수량`}
+                    placeholder={draft.stock || '0'}
+                    value={draft.qty[d] ?? ''}
+                    onChange={(e) => onChange({ qty: { ...draft.qty, [d]: digits(e.target.value) } })}
+                  />
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-caption text-text-3 pointer-events-none">개</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

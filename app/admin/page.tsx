@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { adminApi } from '@/lib/admin-client'
-import { publishLabel, todayKST } from '@/lib/kst'
+import { dateKST, publishLabel, todayKST } from '@/lib/kst'
+import { mdSlashW } from '@/lib/pickup'
 import { shortDate, won } from '@/lib/admin-ui'
 import type { OrderItem } from '@/types'
 import { fetchSales, totalsOf, type MissingCost, type Totals } from '@/lib/sales'
@@ -22,6 +23,8 @@ type OrderRow = {
   created_at: string
   channel?: string | null
   pickup_code?: string | null
+  /** 픽업 날짜(판매일). 예전 웹 주문은 비어 있어서 접수일로 보여줘요 */
+  sale_date?: string | null
   order_items?: OrderItem[]
 }
 
@@ -243,7 +246,23 @@ function Dashboard() {
                         <p className="text-micro text-text-3 num">{publishLabel(o.created_at, today)}</p>
                       </div>
                     </div>
-                    {o.pickup_time && <p className="mt-2 text-caption font-medium text-text-2">픽업 {o.pickup_time}</p>}
+                    {(() => {
+                      const pd = o.sale_date || dateKST(new Date(o.created_at))
+                      const isToday = pd === today
+                      const future = !!today && pd > today
+                      return (
+                        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-caption font-medium text-text-2">
+                          <span
+                            className={`h-6 px-2 rounded-full text-micro leading-6 font-semibold num ${
+                              isToday ? 'bg-accent text-white' : future ? 'bg-accent-soft text-accent' : 'bg-fill text-text-2'
+                            }`}
+                          >
+                            {isToday ? '오늘 픽업' : `${mdSlashW(pd)} 픽업`}
+                          </span>
+                          {o.pickup_time && <span>{o.pickup_time}</span>}
+                        </p>
+                      )
+                    })()}
                   </button>
 
                   {expanded && (

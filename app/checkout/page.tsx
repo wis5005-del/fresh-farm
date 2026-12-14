@@ -9,30 +9,32 @@ import { ProductImage } from '@/components/ProductImage'
 import { BottomBar } from '@/components/BottomBar'
 import { StoreIcon, CardIcon } from '@/components/Icons'
 import { Toast, useToast } from '@/components/Toast'
-
-type CartItem = { id: string; name: string; price: number; image_url: string | null; stock: number; quantity: number }
+import { todayKST } from '@/lib/kst'
+import { cartPickupDate, mdKoLong, mdSlash, readCart, writeCart, type CartItem } from '@/lib/pickup'
 
 export default function CheckoutPage() {
   const [cart, setCart] = useState<CartItem[]>([])
   const [loading, setLoading] = useState(false)
+  const [today, setToday] = useState('')
   const { toast, visible, showToast } = useToast()
   const router = useRouter()
 
   useEffect(() => {
-    let saved: CartItem[] = []
-    try {
-      saved = JSON.parse(localStorage.getItem('cart') || '[]')
-    } catch {
-      saved = []
-    }
+    const saved = readCart()
     if (saved.length === 0) {
       router.push('/cart')
       return
     }
-    Promise.resolve().then(() => setCart(saved))
+    Promise.resolve().then(() => {
+      setToday(todayKST())
+      setCart(saved)
+    })
   }, [router])
 
   const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  // 한 주문 = 픽업 날짜 하나 (예전 장바구니처럼 날짜 정보가 없으면 오늘)
+  const pickup = cartPickupDate(cart) ?? (cart.length > 0 && today ? today : null)
+  const isToday = !!pickup && pickup === today
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -62,7 +64,7 @@ export default function CheckoutPage() {
     }
     const order = { id: res.order.order_id }
 
-    localStorage.removeItem('cart')
+    writeCart([])
     setLoading(false)
     router.push(`/order-complete?orderId=${order.id}`)
   }
@@ -72,6 +74,21 @@ export default function CheckoutPage() {
       <PageHeader title="주문하기" backHref="/cart" />
 
       <form onSubmit={handleSubmit} className="container-narrow pt-6 pb-36 space-y-3">
+        {pickup && (
+          <section className="rounded-[16px] bg-[var(--mint)] px-5 py-4 shadow-[inset_0_0_0_1px_var(--sage-2)] flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-micro font-semibold text-accent">픽업 날짜</p>
+              <p className="mt-0.5 text-headline font-bold tracking-[-0.02em] num">
+                {isToday ? '오늘 · ' : ''}
+                {mdKoLong(pickup)}
+              </p>
+            </div>
+            <span className="flex-none h-[22px] px-2 rounded-full bg-surface text-[11px] leading-[22px] font-semibold text-accent">
+              {isToday ? '당일 픽업' : '미리 주문'}
+            </span>
+          </section>
+        )}
+
         <section className="card p-5">
           <h2 className="text-headline font-semibold">픽업 정보</h2>
           <p className="mt-1 text-caption text-text-3">주문 확인과 픽업 안내에 사용됩니다.</p>
@@ -141,7 +158,14 @@ export default function CheckoutPage() {
 
         <BottomBar>
           <button type="submit" disabled={loading} className="btn btn-primary">
-            {loading ? '주문 중...' : <><span className="num">{total.toLocaleString()}원</span> 주문 완료</>}
+            {loading ? (
+              '주문 중...'
+            ) : (
+              <>
+                <span className="num">{total.toLocaleString()}원</span>
+                {pickup && <span className="num opacity-80">· {mdSlash(pickup)} 픽업</span>} 주문 완료
+              </>
+            )}
           </button>
         </BottomBar>
       </form>

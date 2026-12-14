@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Product } from '@/types'
 import { ProductImage } from './ProductImage'
-import { ChevronRightIcon, CloseIcon, MinusIcon, PlusIcon, SnowIcon, ThermoIcon } from './Icons'
+import { CloseIcon, MinusIcon, PlusIcon, SnowIcon, StoreIcon, ThermoIcon } from './Icons'
 import { SHOW_STOCK, STORAGE_LABEL, expiryLabel } from '@/lib/product-info'
 import { CATEGORY_LABEL, displayName, inferCategory } from '@/lib/brand'
 
@@ -31,17 +31,20 @@ function InfoCell({ label, value, sub, className = '' }: { label: string; value?
 }
 
 /**
- * 상품 상세 바텀시트: 큰 사진, 보관 배지, 원산지·중량·소비기한, 설명, 수량 + 담기
+ * 상품 상세 바텀시트: 큰 사진, 보관 배지, 픽업 날짜, 원산지·중량·소비기한, 설명, 수량 + 담기
  * (주문 마감 줄은 매장 정보가 정해지면 추가 — 이번 범위에서 제외)
  */
 export function ProductSheet({
   product,
   inCart,
+  pickupNote,
   onClose,
   onAdd,
 }: {
   product: Product
   inCart: number
+  /** 픽업 날짜 안내 (예: '12/16 (수) 픽업 · 미리 주문') */
+  pickupNote?: string
   onClose: () => void
   onAdd: (qty: number) => void
 }) {
@@ -67,7 +70,6 @@ export function ProductSheet({
   const storage = product.storage_type ? STORAGE_LABEL[product.storage_type] : null
   const expiry = expiryLabel(product.sale_date, product.shelf_life_days)
   const hasInfo = !!(storage || product.origin || product.weight || product.composition || expiry || product.expiry_note)
-  const reviews = product.review_count ?? 0
   const name = displayName(product.name)
   const category = inferCategory(product.name, product.description)
 
@@ -120,10 +122,11 @@ export function ProductSheet({
               {name}
             </h2>
             <div className="mt-1 flex items-center justify-between gap-3">
-              {reviews > 0 ? (
-                <a href={`/reviews?product=${encodeURIComponent(product.name)}`} className="inline-flex items-center gap-0.5 text-caption text-text-3">
-                  후기 <span className="num">{reviews.toLocaleString()}</span>개 <ChevronRightIcon className="w-3.5 h-3.5" />
-                </a>
+              {pickupNote ? (
+                <span className="inline-flex items-center gap-1 text-caption font-medium text-accent num">
+                  <StoreIcon className="w-3.5 h-3.5" />
+                  {pickupNote}
+                </span>
               ) : (
                 <span />
               )}

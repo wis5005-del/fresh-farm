@@ -11,7 +11,14 @@ export type PlaceOrderInput = {
   /** 같은 결제 시도를 다시 보내도 주문이 하나만 만들어지게 하는 키 (checkoutKey로 만드세요) */
   idempotencyKey?: string | null
 }
-export type PlacedOrder = { order_id: string; order_number: string; total_amount: number; idempotent_replay?: boolean }
+export type PlacedOrder = {
+  order_id: string
+  order_number: string
+  total_amount: number
+  /** 픽업 날짜(판매일, YYYY-MM-DD) */
+  sale_date?: string | null
+  idempotent_replay?: boolean
+}
 
 const MESSAGES: Record<string, string> = {
   invalid_name: '이름을 확인해 주세요 (1~40자)',
@@ -20,7 +27,8 @@ const MESSAGES: Record<string, string> = {
   invalid_quantity: '수량을 확인해 주세요 (1~99개)',
   product_unavailable: '지금은 판매하지 않는 상품이에요',
   product_not_published: '아직 공개되지 않은 상품이에요',
-  not_on_sale_today: '오늘 판매하는 상품이 아니에요',
+  not_on_sale_today: '지금 주문할 수 있는 날짜의 상품이 아니에요',
+  mixed_sale_dates: '한 주문에는 한 가지 픽업 날짜 상품만 담을 수 있어요',
   out_of_stock: '재고가 부족해요',
   invalid_idempotency_key: '주문 요청이 올바르지 않아요. 새로고침 후 다시 시도해 주세요',
   idempotency_key_conflict: '주문 요청이 올바르지 않아요. 새로고침 후 다시 시도해 주세요',
