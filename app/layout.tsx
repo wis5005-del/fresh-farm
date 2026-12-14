@@ -13,10 +13,15 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+// 시작화면 표시 여부를 첫 화면을 그리기 전에 정해요 (홈 "/" + 이번 세션에 처음일 때만).
+// 키 이름은 components/IntroSplash.tsx의 INTRO_SEEN_KEY와 같아야 해요. ?nointro 를 붙이면 건너뛰어요.
+const INTRO_SCRIPT = `try{if(location.pathname==="/"&&!/[?&]nointro\\b/.test(location.search)&&!sessionStorage.getItem("ff_intro_seen")){document.documentElement.setAttribute("data-intro","1")}}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" className="h-full">
+    <html lang="ko" className="h-full" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
         <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="" />
         <link
           rel="stylesheet"

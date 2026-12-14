@@ -1,12 +1,13 @@
 'use client'
 
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { PageHeader } from '@/components/PageHeader'
 import { ProductImage } from '@/components/ProductImage'
 import { BottomBar } from '@/components/BottomBar'
-import { MinusIcon, PlusIcon, CloseIcon, BagIcon, StoreIcon, CardIcon } from '@/components/Icons'
+import { MinusIcon, PlusIcon, CloseIcon, StoreIcon, CardIcon } from '@/components/Icons'
+import { EmptyState } from '@/components/EmptyState'
+import { displayName } from '@/lib/brand'
 
 type CartItem = { id: string; name: string; price: number; image_url: string | null; stock: number; quantity: number }
 
@@ -54,16 +55,13 @@ export default function CartPage() {
 
       <main className={`container-narrow pt-6 ${cart.length > 0 ? 'pb-36' : 'pb-16'}`}>
         {cart.length === 0 ? (
-          <div className="card py-16 px-6 text-center mt-2">
-            <div className="mx-auto w-14 h-14 rounded-full bg-fill grid place-items-center text-text-3">
-              <BagIcon className="w-7 h-7" strokeWidth={1.5} />
-            </div>
-            <p className="mt-4 text-headline font-semibold">장바구니가 비어 있습니다</p>
-            <p className="mt-1 text-body text-text-3">오늘의 상품을 담아 보세요</p>
-            <Link href="/" className="btn btn-secondary mt-6">
-              상품 보러 가기
-            </Link>
-          </div>
+          <EmptyState
+            kind="cart"
+            title="장바구니가 비어 있어요"
+            description="오늘 들어온 신선 상품을 구경해 보세요"
+            action={{ label: '오늘의 상품 보기', href: '/' }}
+            className="mt-2"
+          />
         ) : (
           <>
             <section className="card">
@@ -76,17 +74,18 @@ export default function CartPage() {
                   <li key={item.id} className="px-5 py-4 flex gap-4">
                     <ProductImage
                       src={item.image_url}
-                      alt={item.name}
+                      alt={displayName(item.name)}
+                      name={item.name}
                       className="w-[72px] h-[72px] rounded-[12px] shrink-0"
                       iconClassName="w-6 h-6"
                     />
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start gap-2">
-                        <p className="flex-1 text-body font-medium line-clamp-2">{item.name}</p>
+                        <p className="flex-1 text-body font-medium line-clamp-2">{displayName(item.name)}</p>
                         <button
                           onClick={() => removeItem(item.id)}
-                          aria-label={`${item.name} 삭제`}
+                          aria-label={`${displayName(item.name)} 삭제`}
                           className="-mt-2 -mr-2.5 w-9 h-9 grid place-items-center rounded-full text-text-4 hover:text-text-2 hover:bg-fill transition-colors"
                         >
                           <CloseIcon className="w-[18px] h-[18px]" />
