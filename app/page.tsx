@@ -15,7 +15,6 @@ import {
   dayOfMonth,
   isISODay,
   mdKo,
-  mdKoLong,
   mdKoW,
   mdSlash,
   mdSlashW,
