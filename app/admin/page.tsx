@@ -296,6 +296,9 @@ function Dashboard() {
                           {o.channel === 'kakao' && (
                             <span className="ml-2 align-middle inline-block h-6 px-2 rounded-full text-micro leading-6 font-semibold bg-fill text-text-2 num">카톡{o.pickup_code ? ' ' + o.pickup_code : ''}</span>
                           )}
+                          {(o.channel === 'pos' || o.channel === 'kiosk') && (
+                            <span className="ml-2 align-middle inline-block h-6 px-2 rounded-full text-micro leading-6 font-semibold bg-fill text-text-2" data-testid="channel-badge">{o.channel === 'pos' ? 'POS' : '키오스크'}</span>
+                          )}
                           <span className={`ml-2 align-middle inline-block h-6 px-2.5 rounded-full text-micro leading-6 font-semibold ${st.tone}`}>{st.label}</span>
                           <span
                             className={`ml-1.5 align-middle inline-block h-6 px-2.5 rounded-full text-micro leading-6 font-semibold ${pay.tone}`}
