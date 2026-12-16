@@ -90,7 +90,7 @@ export function orderErrorMessage(raw: string | undefined | null): string {
 export async function placeOrder(
   supabase: SupabaseClient,
   input: PlaceOrderInput
-): Promise<{ ok: true; order: PlacedOrder } | { ok: false; message: string }> {
+): Promise<{ ok: true; order: PlacedOrder } | { ok: false; message: string; code?: string }> {
   const { data, error } = await supabase.rpc('place_order', {
     p_customer_name: input.name,
     p_customer_phone: input.phone,
@@ -100,7 +100,7 @@ export async function placeOrder(
     p_channel: 'web',
     ...(input.idempotencyKey ? { p_idempotency_key: input.idempotencyKey } : {}),
   })
-  if (error || !data) return { ok: false, message: orderErrorMessage(error?.message) }
+  if (error || !data) return { ok: false, message: orderErrorMessage(error?.message), code: error ? (error.message || '').split(':')[0].trim() || 'unknown' : 'empty' }
   clearCheckoutKey()
   return { ok: true, order: data as PlacedOrder }
 }
