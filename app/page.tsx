@@ -10,6 +10,7 @@ import { Sprout } from '@/components/Brand'
 import { opensLabel, STORAGE_LABEL, expiryLabel } from '@/lib/product-info'
 import { displayName, specLine } from '@/lib/brand'
 import { todayKST } from '@/lib/kst'
+import { josa } from '@/lib/josa'
 import {
   cartPickupDate,
   dayOfMonth,
@@ -496,25 +497,7 @@ export default function HomePage() {
                   </p>
 
                   <div className="px-4 sm:px-0">
-                    {isEmpty ? (
-                      <section className="v-box mt-5 v-empty" aria-live="polite">
-                        <div className="ring">
-                          <Sprout size={44} strokeWidth={1.5} />
-                        </div>
-                        <h2>
-                          오늘의 신선 상품을
-                          <br />
-                          준비하고 있어요
-                        </h2>
-                        <p>상품이 올라오면 이곳에서 바로 주문할 수 있어요</p>
-                        <div className="mt-5 flex justify-center">
-                          <button type="button" onClick={refresh} disabled={refreshing} className="v-btn p sm" style={{ paddingInline: '1.5rem' }}>
-                            {refreshing ? '확인하는 중…' : '새로고침'}
-                          </button>
-                        </div>
-                      </section>
-                    ) : (
-                      <>
+                    <>
                         {/* 날짜 탭 */}
                         <div ref={datesRef} className="pt-3.5 sm:pt-3">
                           {loading ? (
@@ -529,7 +512,7 @@ export default function HomePage() {
                         </div>
 
                         {/* 카테고리 칩 (스크롤하면 위에 붙어요) */}
-                        {!loading && !error && (
+                        {!loading && !error && !isEmpty && (
                           <div className="sticky z-20 -mx-4 px-4 sm:-mx-0 sm:px-0 pt-3 pb-1" style={{ top: 'var(--v-hdr-h, 3.5rem)', background: compact ? 'rgba(243,239,230,.96)' : 'transparent', borderBottom: compact ? '1px solid var(--c-line)' : '1px solid transparent' }}>
                             <div className="v-chips" role="group" aria-label="카테고리">
                               {compact && date && (
@@ -592,6 +575,23 @@ export default function HomePage() {
                             <h3>상품을 불러오지 못했어요</h3>
                             <p>연결이 불안정해요. 잠시 후 다시 시도해 주세요.</p>
                           </div>
+                        ) : isEmpty ? (
+                          <section className="v-box mt-5 v-empty" aria-live="polite">
+                            <div className="ring">
+                              <Sprout size={44} strokeWidth={1.5} />
+                            </div>
+                            <h2>
+                              오늘의 신선 상품을
+                              <br />
+                              준비하고 있어요
+                            </h2>
+                            <p>상품이 올라오면 이곳에서 바로 주문할 수 있어요</p>
+                            <div className="mt-5 flex justify-center">
+                              <button type="button" onClick={refresh} disabled={refreshing} className="v-btn p sm" style={{ paddingInline: '1.5rem' }}>
+                                {refreshing ? '확인하는 중…' : '새로고침'}
+                              </button>
+                            </div>
+                          </section>
                         ) : shownProducts.length === 0 && shownUpcoming.length === 0 ? (
                           <section className="v-box v-empty">
                             <div className="ring">
@@ -682,8 +682,7 @@ export default function HomePage() {
                             </ul>
                           </section>
                         )}
-                      </>
-                    )}
+                    </>
                   </div>
 
                   <footer className="px-4 sm:px-0 mt-12 pt-6 border-t" style={{ borderColor: 'var(--c-line)' }}>
@@ -952,7 +951,7 @@ function SwitchSheetV4({
           픽업 날짜를 바꿀까요?
         </h2>
         <p className="mt-2 text-[0.9375rem] leading-relaxed break-keep" style={{ color: 'var(--c-ink-2)' }}>
-          한 주문은 한 날짜에만 받을 수 있어요. {productName}을(를) 담으려면 지금 장바구니를 비워야 해요.
+          한 주문은 한 날짜에만 받을 수 있어요. {productName}{josa(productName, '을/를')} 담으려면 지금 장바구니를 비워야 해요.
         </p>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <div className="p-4" style={{ background: 'var(--c-bg)', borderRadius: 'var(--r-md)', boxShadow: 'inset 0 0 0 1px var(--c-line)' }}>
