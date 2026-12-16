@@ -118,9 +118,11 @@ function Receipt({ order, preview = false }: { order: PosOrder; preview?: boolea
       <div className="pos-rc-row">
         <span>결제</span>
         <span>
-          {order.status === 'cancelled'
-            ? '취소'
-            : order.payment_status === 'refunded'
+          {order.status === 'cancelled' && order.payment_status === 'refunded'
+            ? '환불'
+            : order.status === 'cancelled'
+              ? '취소'
+              : order.payment_status === 'refunded'
               ? '환불'
               : order.payment_status === 'paid'
                 ? methodLabel(order.payment_method)
@@ -422,7 +424,7 @@ export default function PosPage() {
       showToast(posErrorMessage(r.error), 'error')
       return
     }
-    showToast(`취소했어요 · ${o.order_number} (재고 복구)`, 'ok')
+    showToast(`환불했어요 · ${o.order_number} (재고 복구)`, 'ok')
     void loadSales()
     void loadProducts()
   }
@@ -837,7 +839,7 @@ export default function PosPage() {
                             disabled={busyId === o.id}
                             onClick={() => setConfirmCancel(o)}
                           >
-                            취소·환불
+                            환불
                           </button>
                         ) : null}
                       </td>
@@ -929,7 +931,7 @@ export default function PosPage() {
       {confirmCancel ? (
         <div className="pos-scrim">
           <div className="pos-dialog" role="dialog" aria-modal="true" aria-labelledby="pos-cancel-title">
-            <h2 id="pos-cancel-title">계산을 취소할까요?</h2>
+            <h2 id="pos-cancel-title">계산을 환불할까요?</h2>
             <div className="pos-dialog-amount">
               <span>
                 {confirmCancel.order_number} · {methodLabel(confirmCancel.payment_method)}
@@ -944,7 +946,7 @@ export default function PosPage() {
                 닫기
               </button>
               <button type="button" className="pos-btn pos-btn-primary pos-btn-xl" style={{ background: 'var(--pos-danger)' }} onClick={() => void cancelSale(confirmCancel)} disabled={busyId !== null}>
-                취소·환불 처리
+                환불 처리
               </button>
             </div>
           </div>

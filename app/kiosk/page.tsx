@@ -830,7 +830,7 @@ export default function KioskPage() {
     submittingRef.current = true
     setPayError(null)
 
-    // 주문은 DB 함수 하나(place_order)로 처리합니다: 공개·판매일·재고 확인 → 저장 → 재고 차감이 한 번에,
+    // 주문은 서버 API(/api/kiosk/checkout → DB 함수 kiosk_checkout)로 처리합니다: 오늘 상품·공개·재고 확인 → 저장 → 재고 차감 → 결제완료·픽업완료가 한 번에,
     // 실패하면 아무것도 저장되지 않습니다. 같은 키로 다시 보내면 처음 만든 주문을 돌려받습니다(replay).
     if (!idemKeyRef.current) idemKeyRef.current = newKioskIdempotencyKey()
     const result = await placeKioskOrder(items, idemKeyRef.current)

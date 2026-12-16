@@ -73,7 +73,7 @@ export function methodLabel(m: string | null | undefined) {
 }
 
 export function paymentLabel(o: Pick<PosOrder, 'payment_status' | 'payment_method' | 'status'>) {
-  if (o.status === 'cancelled' && o.payment_status === 'refunded') return '취소·환불'
+  if (o.status === 'cancelled' && o.payment_status === 'refunded') return '환불'
   if (o.status === 'cancelled') return '취소'
   if (o.payment_status === 'refunded') return '환불'
   if (o.payment_status === 'paid') return `결제완료${o.payment_method ? ` · ${methodLabel(o.payment_method)}` : ''}`

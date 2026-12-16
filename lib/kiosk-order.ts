@@ -1,19 +1,13 @@
-import { createClient } from '@/lib/supabase'
-import { kstHHMM } from '@/lib/kst'
 import type { KioskCartItem } from '@/lib/kiosk'
 
 // 키오스크 주문 (유일한 주문 지점)
-// DB 함수 place_order 하나만 부릅니다. 테이블에 직접 쓰지 않습니다.
+// 서버 API /api/kiosk/checkout 만 부릅니다. 브라우저에서 Supabase를 직접 부르지 않습니다.
 //  - 가격은 DB 값으로 계산하고, 재고는 함수 안에서 한 번에 차감합니다.
 //  - 오늘(한국 시간) 판매 중인지, 공개 시각이 지났는지, 재고가 충분한지도 함수가 확인합니다.
+//  - 성공하면 결제완료(카드)·픽업완료로 저장됩니다.
 //  - 하나라도 실패하면 주문 전체가 취소됩니다(되돌리기 코드가 필요 없어요).
 
-// 주문 테이블은 이름·연락처가 필수이고 place_order가 연락처를 숫자 9~12자리로 검사합니다.
-// 키오스크는 손님 정보를 받지 않으므로 고정값을 넣습니다. (숫자 11자리)
-export const KIOSK_CUSTOMER_NAME = '키오스크'
-export const KIOSK_CUSTOMER_PHONE = '000-0000-0000'
-export const KIOSK_MEMO = '키오스크 현장결제'
-export const KIOSK_CHANNEL = 'kiosk'
+// 손님 이름·연락처·메모·채널 고정값은 서버(DB 함수 kiosk_checkout)가 넣습니다.
 
 export type PlaceOrderErrorKind =
   | 'out_of_stock' // 재고 부족 / 품절
@@ -109,23 +103,36 @@ export function newKioskIdempotencyKey(): string {
 
 export async function placeKioskOrder(items: KioskCartItem[], idempotencyKey?: string | null): Promise<PlaceOrderResult> {
   try {
-    const supabase = createClient()
-    const { data, error } = await supabase.rpc('place_order', {
-      p_customer_name: KIOSK_CUSTOMER_NAME,
-      p_customer_phone: KIOSK_CUSTOMER_PHONE,
-      p_items: items.map((item) => ({ product_id: item.id, quantity: item.quantity })),
-      p_pickup_time: `지금 ${kstHHMM(new Date().toISOString())}`,
-      p_memo: KIOSK_MEMO,
-      p_channel: KIOSK_CHANNEL,
-      ...(idempotencyKey ? { p_idempotency_key: idempotencyKey } : {}),
+    // 브라우저 → 우리 서버(/api/kiosk/checkout) → DB 함수 kiosk_checkout (service_role 전용).
+    // 서버가 오늘 판매 상품만 받고, 결제완료·픽업완료(카드)로 저장합니다.
+    const res = await fetch('/api/kiosk/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify({
+        items: items.map((item) => ({ product_id: item.id, quantity: item.quantity })),
+        idempotency_key: idempotencyKey ?? newKioskIdempotencyKey(),
+      }),
+      signal: AbortSignal.timeout(15000),
     })
-    if (error) {
-      console.error(error)
-      return parsePlaceOrderError(error.message || '', items)
+    let data: unknown = null
+    try {
+      data = await res.json()
+    } catch {
+      data = null
+    }
+    if (!res.ok) {
+      const msg = data && typeof data === 'object' && typeof (data as { error?: unknown }).error === 'string'
+        ? ((data as { error: string }).error)
+        : ''
+      console.error('kiosk checkout failed', res.status, msg)
+      // 429·5xx 는 "다시 시도" 모달로 (같은 키로 다시 보내도 주문은 한 번만)
+      if (res.status === 429 || res.status >= 500 || !msg) return { ok: false, kind: res.status >= 500 ? 'network' : 'unknown' }
+      return parsePlaceOrderError(msg, items)
     }
     const raw = (data ?? {}) as PlaceOrderRaw
     if (!raw.order_id || !raw.order_number) {
-      console.error('place_order returned an unexpected result', data)
+      console.error('kiosk checkout returned an unexpected result', data)
       return { ok: false, kind: 'unknown' }
     }
     return {
