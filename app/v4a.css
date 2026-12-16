@@ -95,6 +95,22 @@ html:has(.v4a) { background: #F3EFE6; }
 .v-back-in { height: 3.5rem; display: flex; align-items: center; gap: .125rem; }
 .v-back h1 { font-size: 1.125rem; font-weight: 700; letter-spacing: -.03em; }
 
+/* ───── 모바일 히어로: 처음엔 크게, 스크롤하면 지금 크기로 부드럽게 (scroll-driven) ───── */
+@media (max-width: 639.98px) and (prefers-reduced-motion: no-preference) {
+  .v-hero { --hero-sm: 12.25rem; --hero-lg: clamp(12.25rem, 60svh, 40rem); overflow-anchor: none; }
+  @supports (animation-timeline: scroll()) {
+    @keyframes v-hero-collapse { from { height: var(--hero-lg); } to { height: var(--hero-sm); } }
+    .v-hero {
+      height: var(--hero-lg);
+      animation: v-hero-collapse linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px calc(var(--hero-lg) - var(--hero-sm));
+    }
+  }
+  /* scroll-driven animation 미지원 브라우저: JS(rAF + passive scroll)가 --hero-p(0~1)를 넣어요 */
+  .v-hero.v-hero-js { height: calc(var(--hero-lg) - (var(--hero-lg) - var(--hero-sm)) * var(--hero-p, 0)); }
+}
+
 /* ───── 히어로 ───── */
 .v-hero { position: relative; height: 12.25rem; overflow: hidden; border-bottom: 1px solid var(--c-line); background: var(--c-tile); }
 .v-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; }
