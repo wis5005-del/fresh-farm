@@ -140,11 +140,16 @@ function Dashboard() {
   async function setStatus(id: string, status: string) {
     const prev = orders
     setOrders((list) => list.map((o) => (o.id === id ? { ...o, status } : o)))
-    const r = await adminApi(`/api/admin/orders/${id}`, { method: 'PATCH', body: { status } })
+    const r = await adminApi<{ order?: Partial<OrderRow> | null }>(`/api/admin/orders/${id}`, { method: 'PATCH', body: { status } })
     if (!r.ok) {
       setOrders(prev)
       showToast('상태를 바꾸지 못했어요', 'error')
       return
+    }
+    // 서버가 돌려준 값(POS 취소 시 결제 상태 'refunded' 등)을 바로 반영
+    if (r.data.order) {
+      const saved = r.data.order
+      setOrders((list) => list.map((o) => (o.id === id ? { ...o, ...saved } : o)))
     }
     showToast(`${STATUS[status]?.label ?? status}(으)로 바꿨어요`)
     // 취소 ↔ 다른 상태로 바뀌면 오늘 매출이 달라지므로 다시 집계
@@ -291,8 +296,8 @@ function Dashboard() {
                   >
                     <div className="flex items-start gap-3">
                       <div className="flex-1 min-w-0">
-                        <p className="text-headline font-semibold text-text truncate">
-                          {o.customer_name}
+                        <p className="text-headline font-semibold text-text flex flex-wrap items-center gap-y-1">
+                          <span className="truncate max-w-full">{o.customer_name}</span>
                           {o.channel === 'kakao' && (
                             <span className="ml-2 align-middle inline-block h-6 px-2 rounded-full text-micro leading-6 font-semibold bg-fill text-text-2 num">카톡{o.pickup_code ? ' ' + o.pickup_code : ''}</span>
                           )}
