@@ -399,7 +399,7 @@ export default function HomePage() {
     )
   }
 
-  const heroDate = today || todayKST()
+  const heroDate = today
 
   return (
     <div className="v4a">
@@ -435,7 +435,7 @@ export default function HomePage() {
                       <img src="/images/market-hero.jpg" alt="" width={864} height={1152} fetchPriority="high" />
                       <div className="cap">
                         <p className="v-ov v-num">
-                          {mdDot(heroDate)} {weekdayEn3(heroDate)} · TODAY’S MARKET
+                          {heroDate ? mdDot(heroDate) + ' ' + weekdayEn3(heroDate) + ' · ' : ''}TODAY’S MARKET
                         </p>
                         <h1 className="v-disp">
                           오늘 아침 들어온 것을
