@@ -239,6 +239,47 @@ export default function HomePage() {
     return () => io.disconnect()
   }, [loading, error])
 
+  // 모바일 히어로 축소: CSS scroll-driven animation 미지원 브라우저용 대체 (rAF + passive scroll)
+  const heroRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (searching) return
+    const el = heroRef.current
+    if (!el) return
+    if (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('animation-timeline: scroll()')) return
+    const mqMobile = window.matchMedia('(max-width: 639.98px)')
+    const mqReduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let raf = 0
+    const update = () => {
+      raf = 0
+      if (!mqMobile.matches || mqReduce.matches) {
+        el.classList.remove('v-hero-js')
+        el.style.removeProperty('--hero-p')
+        return
+      }
+      el.classList.add('v-hero-js')
+      const sm = 12.25 * parseFloat(getComputedStyle(document.documentElement).fontSize || '16')
+      const lg = Math.max(sm, Math.min(window.innerHeight * 0.6, 40 * parseFloat(getComputedStyle(document.documentElement).fontSize || '16')))
+      const range = Math.max(1, lg - sm)
+      const p = Math.min(1, Math.max(0, window.scrollY / range))
+      el.style.setProperty('--hero-p', p.toFixed(4))
+    }
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll, { passive: true })
+    mqMobile.addEventListener('change', onScroll)
+    mqReduce.addEventListener('change', onScroll)
+    return () => {
+      if (raf) cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      mqMobile.removeEventListener('change', onScroll)
+      mqReduce.removeEventListener('change', onScroll)
+    }
+  }, [searching])
+
   async function refresh() {
     if (refreshing) return
     setRefreshing(true)
@@ -429,7 +470,7 @@ export default function HomePage() {
                 <main style={{ paddingBottom: cartCount > 0 ? 'var(--pad-bottom-bar)' : '3rem' }} className="min-w-0">
                   {/* ───────── 히어로 ───────── */}
                   <div className="v-hero-wrap">
-                    <section className="v-hero" aria-label="오늘의 마켓">
+                    <section ref={heroRef} className="v-hero" aria-label="오늘의 마켓">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src="/images/market-hero.jpg" alt="" width={864} height={1152} fetchPriority="high" />
                       <div className="cap">
