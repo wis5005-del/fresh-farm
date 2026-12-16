@@ -17,6 +17,7 @@ type OrderRow = {
   customer_name: string
   customer_phone: string
   pickup_time: string | null
+  pickup_slot?: string | null
   memo: string | null
   total_amount: number
   status: string
@@ -252,7 +253,7 @@ function Dashboard() {
                 setFilter(k)
                 setLimit(PAGE)
               }}
-              className={`shrink-0 h-9 px-4 rounded-full text-caption font-semibold num transition-colors ${
+              className={`shrink-0 h-11 px-4 rounded-[4px] text-caption font-semibold num transition-colors ${
                 filter === k ? 'bg-dark text-white' : 'bg-surface text-text-2 shadow-[inset_0_0_0_1px_var(--line)]'
               }`}
             >
@@ -333,6 +334,7 @@ function Dashboard() {
                             {isToday ? '오늘 픽업' : `${mdSlashW(pd)} 픽업`}
                           </span>
                           {o.pickup_time && <span>{o.pickup_time}</span>}
+                          {o.pickup_slot && <span className="inline-flex items-center h-6 px-2 rounded-[2px] shadow-[inset_0_0_0_1px_#8F8777] text-micro font-semibold">시간대 {o.pickup_slot}</span>}
                         </p>
                       )
                     })()}
@@ -403,7 +405,7 @@ function Dashboard() {
                             type="button"
                             onClick={() => setPayment(o.id, 'unpaid')}
                             disabled={payBusy === o.id}
-                            className="h-9 px-3 rounded-lg text-caption font-semibold text-text-3 disabled:opacity-50"
+                            className="h-11 px-3 rounded-[4px] text-caption font-semibold text-text-3 disabled:opacity-50"
                           >
                             미결제로 되돌리기
                           </button>

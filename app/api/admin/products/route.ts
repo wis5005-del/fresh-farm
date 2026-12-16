@@ -15,6 +15,8 @@ import {
   readDetails,
   barcodeValue,
   barcodeConflict,
+  readDisplayFields,
+  checkOriginalPrice
 } from '@/lib/admin-api'
 import { isISODate, parsePublishAt, todayKST } from '@/lib/kst'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -137,7 +139,9 @@ async function prepareOne(supabase: SupabaseClient, fields: Record<string, unkno
     publish_at: parsePublishAt(fields.publish_at, saleDate),
     today_only: bool(fields.today_only) ?? false,
     ...readDetails(fields, template),
+    ...readDisplayFields(fields),
   }
+  checkOriginalPrice(row.original_price, row.price)
   const sortOrder = int(fields.sort_order, 'sort_order')
   if (sortOrder !== undefined) row.sort_order = sortOrder
 

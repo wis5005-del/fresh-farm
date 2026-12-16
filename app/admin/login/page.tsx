@@ -40,7 +40,7 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="min-h-dvh bg-bg grid place-items-center px-5">
+    <main className="v4a min-h-dvh bg-bg grid place-items-center px-5">
       <form onSubmit={submit} className="card w-full max-w-sm p-6 fade-up">
         <h1 className="text-title font-bold text-text">프레시팜 관리자</h1>
         <label className="field-label mt-6" htmlFor="admin-pw">

@@ -19,7 +19,7 @@ export function TaxToggle({
       role="radio"
       aria-checked={value === v}
       onClick={() => onChange(v)}
-      className={`flex-1 h-10 rounded-[10px] text-body font-semibold transition-colors ${value === v ? on : 'text-text-3'}`}
+      className={`flex-1 h-10 rounded-[4px] text-body font-semibold transition-colors ${value === v ? on : 'text-text-3'}`}
     >
       {text}
     </button>

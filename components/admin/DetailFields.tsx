@@ -76,7 +76,7 @@ export function DetailFields({ value, onChange, idPrefix }: { value: DetailDraft
   const id = (k: string) => `${idPrefix}-${k}`
 
   return (
-    <div className="rounded-[14px] bg-bg">
+    <div className="rounded-[6px] bg-bg">
       <button
         type="button"
         className="w-full flex items-center justify-between px-4 h-12 text-body font-semibold"
@@ -100,7 +100,7 @@ export function DetailFields({ value, onChange, idPrefix }: { value: DetailDraft
                   role="radio"
                   aria-checked={value.storage_type === v}
                   onClick={() => set({ storage_type: v })}
-                  className={`h-10 rounded-[10px] text-body font-semibold ${
+                  className={`h-10 rounded-[4px] text-body font-semibold ${
                     value.storage_type === v ? (v === 'frozen' ? 'bg-dark text-white' : v ? 'bg-accent text-white' : 'bg-surface text-text') : 'text-text-3'
                   }`}
                 >

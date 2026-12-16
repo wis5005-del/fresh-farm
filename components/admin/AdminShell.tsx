@@ -31,7 +31,7 @@ export function AdminShell({
 
   return (
     <ToastCtx.Provider value={showToast}>
-      <div className="min-h-dvh bg-bg">
+      <div className="v4a min-h-dvh bg-bg">
         <header className="sticky top-0 z-30 bg-bg/90 backdrop-blur border-b border-line-soft">
           <div className="container-narrow flex items-center h-14 gap-1 !px-3">
             {backHref && (
