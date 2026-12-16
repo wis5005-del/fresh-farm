@@ -296,3 +296,36 @@ export function readDetails(
 export function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
+
+// ───────── v4a 표시용 선택 필드 (카테고리·정가·단가 기준) ─────────
+export const PRODUCT_CATEGORIES = ['과일', '채소', '반찬', '밀키트', '기타'] as const
+
+/** 보낸 필드만 읽어요. 빈 값/null = 지우기(카테고리는 '기타'). 정가는 판매가보다 커야 해요 */
+export function readDisplayFields(fields: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  if (fields.category !== undefined) {
+    const c = str(fields.category) ?? '기타'
+    if (!(PRODUCT_CATEGORIES as readonly string[]).includes(c)) throw new Error('category must be one of ' + PRODUCT_CATEGORIES.join(', '))
+    out.category = c
+  }
+  if (fields.original_price !== undefined) out.original_price = int(fields.original_price, 'original_price') ?? null
+  if (fields.unit_grams !== undefined) {
+    const g = int(fields.unit_grams, 'unit_grams') ?? null
+    if (g !== null && (g < 1 || g > 100000)) throw new Error('unit_grams must be between 1 and 100000')
+    out.unit_grams = g
+  }
+  if (fields.servings !== undefined) {
+    const n = int(fields.servings, 'servings') ?? null
+    if (n !== null && (n < 1 || n > 99)) throw new Error('servings must be between 1 and 99')
+    out.servings = n
+  }
+  return out
+}
+
+/** 정가(설정됐을 때) > 판매가 검사 */
+export function checkOriginalPrice(original: unknown, price: unknown) {
+  if (original === null || original === undefined) return
+  if (typeof price === 'number' && typeof original === 'number' && original <= price) {
+    throw new Error('original_price must be greater than price')
+  }
+}

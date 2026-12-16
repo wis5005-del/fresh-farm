@@ -14,6 +14,8 @@ import {
   readDetails,
   barcodeValue,
   barcodeConflict,
+  readDisplayFields,
+  checkOriginalPrice
 } from '@/lib/admin-api'
 import { parsePublishAt, todayKST } from '@/lib/kst'
 import { normalizeList } from '@/lib/kakao/server'
@@ -52,6 +54,15 @@ export async function PATCH(request: Request, ctx: RouteContext<'/api/admin/prod
     const todayOnly = bool(fields.today_only)
     if (todayOnly !== undefined) patch.today_only = todayOnly
     Object.assign(patch, readDetails(fields, null, true))
+    Object.assign(patch, readDisplayFields(fields))
+    if (patch.original_price !== undefined && patch.original_price !== null) {
+      let basePrice = patch.price
+      if (basePrice === undefined) {
+        const { data: cur } = await supabase.from('products').select('price').eq('id', id).maybeSingle()
+        basePrice = cur?.price
+      }
+      checkOriginalPrice(patch.original_price, basePrice)
+    }
     const saleDate = date(fields.sale_date)
     if (saleDate !== undefined) patch.sale_date = saleDate
     const sortOrder = int(fields.sort_order, 'sort_order')

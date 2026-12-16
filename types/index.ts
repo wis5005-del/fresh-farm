@@ -44,6 +44,14 @@ export interface Product extends ProductDetails {
   review_count?: number
   /** 상품 바코드 (키오스크 스캔). null = 없음 */
   barcode?: string | null
+  /** 손님 화면 카테고리 (과일·채소·반찬·밀키트·기타) */
+  category?: string | null
+  /** 할인 표시용 정가(원). null = 할인 표시 없음 */
+  original_price?: number | null
+  /** 단가 기준 g (100g당 가격). null = 숨김 */
+  unit_grams?: number | null
+  /** 인분 수 (1인분 가격). null = 숨김 */
+  servings?: number | null
   created_at: string
 }
 
@@ -91,6 +99,8 @@ export interface Order {
   /** 결제 수단: card | cash | transfer | other */
   payment_method?: PaymentMethod | null
   paid_at?: string | null
+  /** 픽업 시간대 (매장 설정이 생기면 사용) */
+  pickup_slot?: string | null
   created_at: string
 }
 

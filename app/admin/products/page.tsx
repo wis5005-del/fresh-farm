@@ -49,6 +49,10 @@ type Draft = {
   today_only: boolean
   barcode: string
   details: DetailDraft
+  category: string
+  original_price: string
+  unit_grams: string
+  servings: string
 }
 
 /** 바코드 입력값 정리: 제어문자·앞뒤 공백 제거 */
@@ -150,6 +154,10 @@ function Products() {
       saveTemplate: false,
       aliases: [],
       today_only: false,
+      category: '기타',
+      original_price: '',
+      unit_grams: '',
+      servings: '',
       barcode: '',
       details: emptyDetails(),
     })
@@ -177,6 +185,10 @@ function Products() {
       saveTemplate: false,
       aliases: p.aliases ?? [],
       today_only: !!p.today_only,
+      category: p.category || '기타',
+      original_price: p.original_price != null ? String(p.original_price) : '',
+      unit_grams: p.unit_grams != null ? String(p.unit_grams) : '',
+      servings: p.servings != null ? String(p.servings) : '',
       barcode: p.barcode ?? '',
       details: detailsFrom(p),
     })
@@ -236,6 +248,10 @@ function Products() {
       aliases: draft.aliases,
       today_only: draft.today_only,
       barcode: barcode || null,
+      category: draft.category || '기타',
+      original_price: draft.original_price === '' ? null : Number(draft.original_price),
+      unit_grams: draft.unit_grams === '' ? null : Number(draft.unit_grams),
+      servings: draft.servings === '' ? null : Number(draft.servings),
       ...detailsPayload(draft.details),
     }
     const changed = draft.id !== undefined && (draft.cost !== draft.origCost || draft.tax !== draft.origTax)
@@ -362,7 +378,8 @@ function Products() {
     Number.isNaN(toInt(draft.stock)) ||
     draft.dates.length === 0 ||
     draft.dates.some((d) => draft.qty[d] !== undefined && draft.qty[d] !== '' && Number.isNaN(toInt(draft.qty[d]))) ||
-    publishInvalid(draft.publish)
+    publishInvalid(draft.publish) ||
+    (draft.original_price !== '' && Number(draft.original_price) <= toInt(draft.price))
 
   return (
     <main className="container-narrow pt-4 pb-16">
@@ -409,7 +426,7 @@ function Products() {
         <p className="text-caption text-text-3 num">
           {!loading && products.length > 0 ? `${products.length}개${scheduledCount > 0 ? ` · 예약 ${scheduledCount}개` : ''}` : ''}
         </p>
-        <button type="button" onClick={openNew} className="h-9 px-2 -mr-2 text-caption font-semibold text-accent">
+        <button type="button" onClick={openNew} className="h-11 px-3 -mr-3 text-caption font-semibold text-accent">
           + 직접 추가
         </button>
       </div>
@@ -494,12 +511,12 @@ function Products() {
               >
                 {draft.image_url ? <img src={draft.image_url} alt="" className="w-full h-full object-cover" /> : <ImageIcon className="w-7 h-7" strokeWidth={1.5} />}
               </button>
-              <div className="text-caption">
-                <button type="button" onClick={() => fileRef.current?.click()} className="font-semibold text-accent">
+              <div className="text-caption flex items-center">
+                <button type="button" onClick={() => fileRef.current?.click()} className="min-h-11 px-1 font-semibold text-accent">
                   {uploading ? '올리는 중…' : draft.image_url ? '사진 바꾸기' : '사진 올리기'}
                 </button>
                 {draft.image_url && !uploading && (
-                  <button type="button" onClick={() => setDraft({ ...draft, image_url: '' })} className="ml-3 font-semibold text-text-3">
+                  <button type="button" onClick={() => setDraft({ ...draft, image_url: '' })} className="ml-2 min-h-11 min-w-11 px-1 font-semibold text-text-3">
                     삭제
                   </button>
                 )}
@@ -529,6 +546,8 @@ function Products() {
                 <input id="p-stock" className="field num" inputMode="numeric" value={draft.stock} onChange={(e) => setDraft({ ...draft, stock: digits(e.target.value) })} required />
               </div>
             </div>
+
+            <DisplayFields draft={draft} onChange={(patch) => setDraft({ ...draft, ...patch })} />
 
             <CostTaxFields
               idPrefix="p"
@@ -631,12 +650,12 @@ function SaleDatePicker({ draft, today, onChange }: { draft: Draft; today: strin
               aria-pressed={on}
               aria-label={`${d === today ? '오늘 ' : ''}${mdSlashW(d)}`}
               onClick={() => toggle(d)}
-              className={`h-[84px] rounded-[14px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+              className={`h-[84px] rounded-[6px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
                 on ? 'bg-accent-soft text-accent shadow-[inset_0_0_0_1.5px_var(--accent)]' : 'bg-surface text-text shadow-[inset_0_0_0_1px_var(--line)]'
               }`}
             >
               <span className={`text-micro font-semibold ${on ? 'text-accent' : 'text-text-3'}`}>{d === today ? '오늘' : outside ? mdSlash(d).split('/')[0] + '월' : weekdayShort(d)}</span>
-              <span className="text-[20px] leading-6 font-bold num">{dayOfMonth(d)}</span>
+              <span className="text-[1.25rem] leading-6 font-bold num">{dayOfMonth(d)}</span>
               <span
                 className={`mt-0.5 w-[18px] h-[18px] rounded-full grid place-items-center ${on ? 'bg-accent text-white' : 'shadow-[inset_0_0_0_1.5px_var(--line)]'}`}
                 aria-hidden="true"
@@ -649,7 +668,7 @@ function SaleDatePicker({ draft, today, onChange }: { draft: Draft; today: strin
       </div>
 
       {selected.length > 0 && (
-        <div className="mt-3 rounded-[12px] bg-bg px-3.5 py-3">
+        <div className="mt-3 rounded-[6px] bg-bg px-3.5 py-3">
           <p className="text-micro leading-[18px] text-text-2 break-keep">
             {draft.id
               ? '이 상품은 그대로 두고, 새로 고른 날짜에 같은 상품을 하나씩 더 만들어요. 손님은 홈의 날짜 탭에서 그날 상품을 봐요.'
@@ -694,6 +713,77 @@ function SaleDatePicker({ draft, today, onChange }: { draft: Draft; today: strin
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+const CATS = ['과일', '채소', '반찬', '밀키트', '기타']
+
+/** v4a 손님 화면 표시: 카테고리, 정가(할인 표시), 단가 기준 */
+function DisplayFields({ draft, onChange }: { draft: Draft; onChange: (patch: Partial<Draft>) => void }) {
+  const price = Number(draft.price || 0)
+  const orig = draft.original_price === '' ? null : Number(draft.original_price)
+  const pct = orig && price > 0 && orig > price ? Math.round(((orig - price) / orig) * 100) : null
+  const origBad = orig !== null && price > 0 && orig <= price
+  const grams = draft.unit_grams === '' ? null : Number(draft.unit_grams)
+  const serv = draft.servings === '' ? null : Number(draft.servings)
+  const unit = price > 0 && grams ? '100g당 ' + Math.round((price / grams) * 100).toLocaleString() + '원' : price > 0 && serv && serv > 1 ? '1인분 ' + Math.round(price / serv).toLocaleString() + '원' : null
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="field-label" id="p-cat-label">카테고리</p>
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="p-cat-label">
+          {CATS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="radio"
+              aria-checked={draft.category === c}
+              onClick={() => onChange({ category: c })}
+              className={'h-11 px-4 rounded-[4px] text-[0.9375rem] ' + (draft.category === c ? 'bg-text text-surface font-bold' : 'text-text-2 shadow-[inset_0_0_0_1px_#8F8777]')}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+        {draft.category === '기타' && <p className="mt-1.5 text-micro text-text-3">기타는 상품명으로 카테고리를 추정해 보여 줘요</p>}
+      </div>
+      <div>
+        <label className="field-label flex justify-between" htmlFor="p-orig">
+          <span>정가(원)</span>
+          <span className="font-normal text-text-3">선택</span>
+        </label>
+        <input
+          id="p-orig"
+          className="field num"
+          inputMode="numeric"
+          placeholder="할인 전 가격"
+          value={draft.original_price}
+          onChange={(e) => onChange({ original_price: e.target.value.replace(/\D/g, '') })}
+          aria-invalid={origBad}
+          aria-describedby="p-orig-help"
+        />
+        <p id="p-orig-help" className={'mt-1.5 text-micro ' + (origBad ? 'text-danger font-semibold' : 'text-text-3')}>
+          {origBad ? '정가는 판매가보다 커야 해요' : pct ? '고객 화면에 ' + pct + '% 할인과 취소선 정가가 보여요' : '판매가보다 높을 때만 할인으로 표시돼요'}
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="field-label flex justify-between" htmlFor="p-grams">
+            <span>단가 기준(g)</span>
+            <span className="font-normal text-text-3">선택</span>
+          </label>
+          <input id="p-grams" className="field num" inputMode="numeric" placeholder="예: 500" value={draft.unit_grams} onChange={(e) => onChange({ unit_grams: e.target.value.replace(/\D/g, '').slice(0, 6) })} />
+        </div>
+        <div>
+          <label className="field-label flex justify-between" htmlFor="p-serv">
+            <span>인분</span>
+            <span className="font-normal text-text-3">선택</span>
+          </label>
+          <input id="p-serv" className="field num" inputMode="numeric" placeholder="밀키트 등" value={draft.servings} onChange={(e) => onChange({ servings: e.target.value.replace(/\D/g, '').slice(0, 2) })} />
+        </div>
+      </div>
+      <p className="-mt-2 text-micro text-text-3">{unit ? '고객 화면에 "' + unit + '"으로 보여요' : 'g을 넣으면 100g당 가격, 인분을 넣으면 1인분 가격이 보여요 (g 우선)'}</p>
     </div>
   )
 }

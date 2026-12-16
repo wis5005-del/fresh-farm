@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
-import { PageHeader } from '@/components/PageHeader'
+import { BackHeader } from '@/components/v4/ui'
 import { ProductImage } from '@/components/ProductImage'
 import { CalendarIcon, CheckIcon, ChevronRightIcon, InfoIcon } from '@/components/Icons'
 import { EmptyState } from '@/components/EmptyState'
@@ -222,12 +222,12 @@ export default function OrderLookupPage() {
   const lastPickup = nextPickup ? null : (groups.find((g) => g.past)?.date ?? null)
 
   return (
-    <div className="min-h-screen bg-bg">
-      <PageHeader title="주문 내역 조회" />
+    <div className="v4a">
+      <BackHeader title="주문 조회" />
 
-      <main className="container-narrow pt-6 pb-16 space-y-3">
+      <main className="v-narrow pt-2 pb-16 space-y-3">
         <form onSubmit={handleSearch} className="card p-5">
-          <div className="grid grid-cols-2 bg-fill rounded-[12px] p-1" role="tablist" aria-label="조회 방법">
+          <div className="grid grid-cols-2 bg-fill rounded-[6px] p-1" role="tablist" aria-label="조회 방법">
             {(
               [
                 ['phone', '전화번호'],
@@ -243,7 +243,7 @@ export default function OrderLookupPage() {
                   setMode(k)
                   setError('')
                 }}
-                className={`h-10 rounded-[9px] text-[14px] font-semibold ${
+                className={`h-11 rounded-[4px] text-[0.9375rem] font-semibold ${
                   mode === k ? 'bg-surface text-text shadow-[0_1px_2px_rgba(25,31,40,0.08)]' : 'text-text-3'
                 }`}
               >
@@ -344,7 +344,7 @@ export default function OrderLookupPage() {
             disabled={loading}
             aria-disabled={!ready}
             className={
-              'btn w-full h-14 rounded-[14px] text-[17px] mt-4 ' +
+              'btn w-full h-14 rounded-[6px] text-[1.0625rem] mt-4 ' +
               (ready
                 ? 'bg-accent text-white hover:bg-accent-hover active:bg-accent-press'
                 : 'bg-[var(--mint)] text-accent shadow-[inset_0_0_0_1.5px_var(--accent)] hover:bg-accent-soft')
@@ -366,7 +366,7 @@ export default function OrderLookupPage() {
             <button
               type="button"
               onClick={() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              className="relative mt-3.5 w-full text-left bg-[var(--mint)] rounded-[14px] px-4 py-3.5 flex items-center gap-3 shadow-[inset_0_0_0_1px_var(--sage-2)]"
+              className="relative mt-3.5 w-full text-left bg-[var(--mint)] rounded-[6px] px-4 py-3.5 flex items-center gap-3 shadow-[inset_0_0_0_1px_var(--sage-2)]"
             >
               <span className="absolute -top-1.5 left-12 w-3 h-3 rotate-45 bg-[var(--mint)] shadow-[-1px_-1px_0_var(--sage-2)]" aria-hidden="true" />
               {thumbs.length > 0 && (
@@ -377,7 +377,7 @@ export default function OrderLookupPage() {
                       src={it.image_url}
                       alt=""
                       name={it.product_name}
-                      className={'w-10 h-10 rounded-[10px] shadow-[0_0_0_2px_var(--mint)] ' + (i > 0 ? '-ml-3' : '')}
+                      className={'w-10 h-10 rounded-[4px] shadow-[0_0_0_2px_var(--mint)] ' + (i > 0 ? '-ml-3' : '')}
                       iconClassName="w-6 h-6"
                     />
                   ))}
@@ -386,7 +386,7 @@ export default function OrderLookupPage() {
               <span className="min-w-0 flex-1 relative">
                 <span className="flex items-center gap-2">
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[14px] leading-5 font-semibold text-text">
+                    <span className="block text-[0.875rem] leading-5 font-semibold text-text">
                       주문 <span className="num">{orders.length}</span>건을 찾았어요
                     </span>
                     <span className="block text-micro text-text-2 num truncate">
@@ -394,7 +394,7 @@ export default function OrderLookupPage() {
                       {orders.length > 1 ? ` 외 ${orders.length - 1}건` : ''}
                     </span>
                   </span>
-                  <span className={'flex-none h-[22px] px-[9px] rounded-full text-[11px] leading-[22px] font-semibold ' + (PILL[firstOrder.status]?.tone ?? 'bg-fill text-text-2')}>
+                  <span className={'flex-none h-[22px] px-[9px] rounded-[2px] text-[0.75rem] leading-[22px] font-semibold ' + (PILL[firstOrder.status]?.tone ?? 'bg-fill text-text-2')}>
                     {PILL[firstOrder.status]?.label ?? firstOrder.status}
                   </span>
                 </span>
@@ -434,7 +434,7 @@ export default function OrderLookupPage() {
                       {g.orders.map((o) => {
                         const pill = PILL[o.status] ?? { label: o.status, tone: 'bg-fill text-text-2' }
                         return (
-                          <div key={o.id} className={`px-5 py-4 border-t border-line-soft ${o.status === 'cancelled' ? 'opacity-70' : ''}`}>
+                          <div key={o.id} className={`px-5 py-4 border-t border-line-soft `}>
                             <div className="flex items-center justify-between gap-3">
                               <div className="min-w-0">
                                 <p className="text-headline font-semibold num">{o.order_number}</p>
@@ -443,7 +443,7 @@ export default function OrderLookupPage() {
                                   {o.pickup_time ? ` · 픽업 ${o.pickup_time}` : ''}
                                 </p>
                               </div>
-                              <span className={`shrink-0 h-6 px-2.5 rounded-full text-micro font-semibold inline-flex items-center ${pill.tone}`}>{pill.label}</span>
+                              <span className={`shrink-0 h-6 px-2.5 rounded-[2px] text-micro font-semibold inline-flex items-center ${pill.tone}`}>{pill.label}</span>
                             </div>
                             {o.status !== 'cancelled' && <Steps status={o.status} />}
                             {o.status === 'cancelled' && <p className="mt-2 text-micro leading-[18px] text-text-3">취소된 주문이에요 · {o.total_amount.toLocaleString()}원</p>}
@@ -453,7 +453,7 @@ export default function OrderLookupPage() {
                                   type="button"
                                   onClick={() => cancel(o)}
                                   disabled={o.status !== 'pending' || cancelling === o.id}
-                                  className={`w-full h-11 rounded-[12px] text-[14px] font-semibold ${
+                                  className={`w-full h-11 rounded-[6px] text-[0.875rem] font-semibold ${
                                     o.status === 'pending' ? 'bg-surface text-danger shadow-[inset_0_0_0_1px_var(--line)]' : 'bg-fill text-text-4'
                                   }`}
                                 >
@@ -471,7 +471,7 @@ export default function OrderLookupPage() {
                       })}
 
                       {g.items.length > 0 && (
-                        <div className="mx-5 mb-4 px-3.5 pt-3 pb-1 rounded-[12px] bg-bg">
+                        <div className="mx-5 mb-4 px-3.5 pt-3 pb-1 rounded-[6px] bg-bg">
                           <div className="flex justify-between items-center">
                             <span className="text-caption font-semibold text-text-2">{g.past ? '수령한 상품' : '수령할 상품'}</span>
                             <span className="text-caption text-text-3 num">{g.qty}개</span>
@@ -479,21 +479,21 @@ export default function OrderLookupPage() {
                           <ul className="mt-1">
                             {g.items.map((it) => (
                               <li key={it.id} className="flex items-center gap-3 py-2.5">
-                                <ProductImage src={it.image_url} alt="" name={it.product_name} className="w-14 h-14 rounded-[10px] flex-none" iconClassName="w-5 h-5" />
+                                <ProductImage src={it.image_url} alt="" name={it.product_name} className="w-14 h-14 rounded-[4px] flex-none" iconClassName="w-5 h-5" />
                                 <div className="min-w-0">
-                                  <p className="text-[14px] leading-5 tracking-[-0.02em] line-clamp-2">{displayName(it.product_name)}</p>
+                                  <p className="text-[0.875rem] leading-5 tracking-[-0.02em] line-clamp-2">{displayName(it.product_name)}</p>
                                   <p className="mt-0.5 text-micro text-text-3 num">
                                     {it.quantity}개 · 개당 {it.price.toLocaleString()}원
                                   </p>
                                 </div>
-                                <span className="ml-auto text-[14px] font-bold whitespace-nowrap num">{(it.price * it.quantity).toLocaleString()}원</span>
+                                <span className="ml-auto text-[0.875rem] font-bold whitespace-nowrap num">{(it.price * it.quantity).toLocaleString()}원</span>
                               </li>
                             ))}
                           </ul>
                         </div>
                       )}
 
-                      <div className="px-5 py-3.5 border-t border-line-soft flex items-center justify-between text-[14px]">
+                      <div className="px-5 py-3.5 border-t border-line-soft flex items-center justify-between text-[0.875rem]">
                         <span className="text-text-3">
                           수령 상품 <span className="num">{g.qty}</span>개
                         </span>
@@ -505,16 +505,16 @@ export default function OrderLookupPage() {
                   const title = `${g.today ? '오늘 · ' : ''}${mdKoW(g.date)} 수령`
                   const sub = `주문 ${g.orders.length}건 · 수령 상품 ${g.qty}개 · 합계 ${g.total.toLocaleString()}원`
                   const chip = g.today ? (
-                    <span className="flex-none h-6 px-2.5 rounded-full bg-accent text-white text-micro leading-6 font-semibold">오늘 수령</span>
+                    <span className="flex-none h-6 px-2.5 rounded-[2px] bg-accent text-white text-micro leading-6 font-semibold">오늘 수령</span>
                   ) : g.past ? (
-                    <span className="flex-none h-6 px-2.5 rounded-full bg-fill text-text-3 text-micro leading-6 font-semibold">지난 수령</span>
+                    <span className="flex-none h-6 px-2.5 rounded-[2px] bg-fill text-text-3 text-micro leading-6 font-semibold">지난 수령</span>
                   ) : (
-                    <span className="flex-none h-6 px-2.5 rounded-full bg-[var(--mint)] text-accent text-micro leading-6 font-semibold">{live > 0 ? '미리 주문' : '취소됨'}</span>
+                    <span className="flex-none h-6 px-2.5 rounded-[2px] bg-[var(--mint)] text-accent text-micro leading-6 font-semibold">{live > 0 ? '미리 주문' : '취소됨'}</span>
                   )
 
                   if (g.past) {
                     return (
-                      <details key={g.date} className="group card overflow-hidden opacity-70 open:opacity-100 transition-opacity">
+                      <details key={g.date} className="group card overflow-hidden">
                         <summary className="list-none cursor-pointer px-5 py-4 flex items-center gap-3 [&::-webkit-details-marker]:hidden">
                           <span className="min-w-0 flex-1">
                             <span className="block text-headline font-semibold text-text-2 num">{title}</span>
@@ -531,7 +531,7 @@ export default function OrderLookupPage() {
                     <section key={g.date} className={`card overflow-hidden ${g.today ? 'shadow-[0_0_0_1.5px_var(--accent)]' : ''}`} aria-label={title}>
                       <div className="px-5 pt-5 pb-4 flex items-start gap-3">
                         <div className="min-w-0 flex-1">
-                          <h3 className={`text-[17px] leading-6 font-bold tracking-[-0.025em] num ${g.today ? 'text-accent' : 'text-text'}`}>{title}</h3>
+                          <h3 className={`text-[1.0625rem] leading-6 font-bold tracking-[-0.025em] num ${g.today ? 'text-accent' : 'text-text'}`}>{title}</h3>
                           <p className="mt-0.5 text-caption text-text-3 num">{sub}</p>
                         </div>
                         {chip}
