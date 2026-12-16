@@ -426,7 +426,7 @@ function Products() {
         <p className="text-caption text-text-3 num">
           {!loading && products.length > 0 ? `${products.length}개${scheduledCount > 0 ? ` · 예약 ${scheduledCount}개` : ''}` : ''}
         </p>
-        <button type="button" onClick={openNew} className="h-9 px-2 -mr-2 text-caption font-semibold text-accent">
+        <button type="button" onClick={openNew} className="h-11 px-3 -mr-3 text-caption font-semibold text-accent">
           + 직접 추가
         </button>
       </div>
@@ -511,12 +511,12 @@ function Products() {
               >
                 {draft.image_url ? <img src={draft.image_url} alt="" className="w-full h-full object-cover" /> : <ImageIcon className="w-7 h-7" strokeWidth={1.5} />}
               </button>
-              <div className="text-caption">
-                <button type="button" onClick={() => fileRef.current?.click()} className="font-semibold text-accent">
+              <div className="text-caption flex items-center">
+                <button type="button" onClick={() => fileRef.current?.click()} className="min-h-11 px-1 font-semibold text-accent">
                   {uploading ? '올리는 중…' : draft.image_url ? '사진 바꾸기' : '사진 올리기'}
                 </button>
                 {draft.image_url && !uploading && (
-                  <button type="button" onClick={() => setDraft({ ...draft, image_url: '' })} className="ml-3 font-semibold text-text-3">
+                  <button type="button" onClick={() => setDraft({ ...draft, image_url: '' })} className="ml-2 min-h-11 min-w-11 px-1 font-semibold text-text-3">
                     삭제
                   </button>
                 )}

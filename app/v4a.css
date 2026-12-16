@@ -178,7 +178,7 @@ html:has(.v4a) { background: #F3EFE6; }
 .v-instep button { width: var(--tap); height: var(--tap); display: flex; align-items: center; justify-content: center; color: #fff; border-radius: var(--r-md); }
 .v-instep button:disabled { color: rgba(255, 255, 255, .45); }
 .v-instep span { font-weight: 800; font-size: 1rem; }
-.v-pc .tx { display: block; width: 100%; text-align: left; margin-top: .625rem; }
+.v-pc .tx { display: block; width: 100%; min-height: 2.75rem; text-align: left; margin-top: .625rem; }
 .v-pc .nm { font-size: .9375rem; font-weight: 500; line-height: 1.4; color: var(--c-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
 .v-pc .nm .sp { color: var(--c-ink-3); font-weight: 400; }
 .v-dc { display: flex; align-items: baseline; gap: .375rem; margin-top: .25rem; flex-wrap: wrap; }

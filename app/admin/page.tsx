@@ -412,7 +412,7 @@ function Dashboard() {
                         </div>
                       ) : (
                         <div className="flex items-center gap-2">
-                          <div className="flex flex-1 h-11 p-1 rounded-xl bg-fill" role="radiogroup" aria-label="결제 수단">
+                          <div className="flex flex-1 h-[3.25rem] p-1 rounded-xl bg-fill" role="radiogroup" aria-label="결제 수단">
                             {PAY_METHODS.map((m) => (
                               <button
                                 key={m.key}
